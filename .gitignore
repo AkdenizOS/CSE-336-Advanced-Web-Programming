@@ -1,9 +1,5 @@
 .DS_Store
-
 AI Engineer Agentic Track The Complete Agent & MCP Course Videos
-Resources/process_videos.py
-.gitignore
-Resources/.video_upload_cache.json
-Resources/process_videos.log
-.DS_Store
-.DS_Store
+resources/process_videos.py
+resources/.video_upload_cache.json
+resources/process_videos.log

@@ -1,0 +1,90 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 1</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/008-day-2-building-effective-agents-llm-autonomy-tool-integration-explained.md" target="_blank" rel="noopener noreferrer">Not 8 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/009-day-2-5-essential-llm-workflow-design-patterns-for-building-robust-ai-systems.md" target="_blank" rel="noopener noreferrer">Not 9 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/010-day-2-understanding-agent-vs-workflow-patterns-in-llm-application-design.md" target="_blank" rel="noopener noreferrer">Not 10 ↗</a></span>
+  </div>
+  <h1>Agentic AI ve 5 İş Akışı Deseni</h1>
+  <p class="lead">Agent ile workflow arasındaki fark, agentic sistemlerin 5 işareti ve Anthropic'in 5 workflow deseni: hangisi hangi problemi çözer?</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="agent-nedir" data-min="4">
+<h2>Agent nedir, workflow nedir?</h2>
+<p>Bir satış asistanı düşün. Kodun sırayla “sektör seç → sorun bul → çözüm öner” adımlarını çağırıyorsa yolu <strong>sen</strong> çizmişsindir. Model hangi aracı ne zaman kullanacağına kendisi karar veriyorsa yolu <strong>model</strong> çizer.</p>
+<div class="box box--rule"><span class="box__label">Kural · Anthropic'in ayrımı</span>
+<ul><li><strong>Workflow (iş akışı):</strong> LLM ve araçlar <em>önceden yazılmış kod yollarıyla</em> yönetilir.</li><li><strong>Agent:</strong> LLM kendi sürecini ve araç kullanımını <em>dinamik olarak</em> yönetir.</li><li>İkisi birlikte <strong>agentic system</strong> başlığı altında toplanır.</li></ul>
+</div>
+<p>Derste geçen kısa tanım Hugging Face'ten: <em>“AI agents are programs where LLM outputs control the workflow.”</em> Yani bir sonraki adımı sabit bir script değil, model çıktısı belirler.</p>
+<div class="box box--intuition"><span class="box__label">Sezgi · Tren ve taksi</span>
+<p>Workflow bir trendir: raylar bellidir, hızlı ve öngörülebilirdir. Agent bir taksidir: hedefi söylersin, yolu sürücü seçer. Esneklik artar, öngörülebilirlik azalır.</p>
+</div>
+<div class="quiz" id="cse336-l1-q1">
+<p class="quiz__q">Python kodu her zaman önce özet, sonra çeviri çağrısı yapıyor. Bu sistem Anthropic tanımına göre nedir?</p>
+<button class="quiz__opt">Agent, çünkü iki LLM çağrısı var<span class="why">Çağrı sayısı ayrımı belirlemez; yolu kimin çizdiği belirler.</span></button>
+<button class="quiz__opt" data-correct>Workflow, çünkü adım sırası kodda sabit<span class="why">Doğru: LLM yalnızca adımların içini doldurur, sırayı değiştiremez.</span></button>
+<button class="quiz__opt">Hiçbiri; agentic system için araç şarttır<span class="why">Araçsız workflow da agentic system sayılır; birden çok LLM çağrısı işaretlerden biridir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="bes-isaret" data-min="3">
+<h2>Agentic AI'ın 5 işareti</h2>
+<p>“Agentic” sözcüğü geniş kullanılır. Ders notları, şu özelliklerden <strong>herhangi birini</strong> taşıyan çözümlerin bu adla anıldığını söyler:</p>
+<ol><li><strong>Multiple LLM calls:</strong> birden çok LLM çağrısının birbirine bağlanması</li><li><strong>Tool use:</strong> LLM'in dış sistemlerle etkileşebilmesi</li><li><strong>Environment:</strong> LLM'lerin birbirine bilgi aktardığı ortak bir ortam</li><li><strong>Planner:</strong> etkinlikleri koordine eden, kendisi de LLM olan bir planlayıcı</li><li><strong>Autonomy (özerklik):</strong> sıradaki işi LLM'in seçebilmesi</li></ol>
+<div class="box box--trap"><span class="box__label">Tuzak · Özerklik bilinç değildir</span>
+<p>Model yalnızca bir sonraki token'ı üretir. “Agent karar verdi” demek, modelin ürettiği metnin programın akışını değiştirdiği anlamına gelir.</p>
+</div>
+</section>
+
+<section class="lsec" id="bes-desen" data-min="6">
+<h2>Beş workflow deseni</h2>
+<div class="table-wrap"><table><tr><th>Desen</th><th>Ne yapar?</th><th>Ne zaman?</th></tr><tr><td><strong>Prompt chaining</strong></td><td>Görevi sabit alt adımlara böler; adımlar arasına kod kontrolü (gate) konabilir</td><td>Adımlar baştan belliyse</td></tr><tr><td><strong>Routing</strong></td><td>Girdiyi sınıflandırıp uzman modele yollar</td><td>Farklı girdi türleri farklı uzmanlık istiyorsa</td></tr><tr><td><strong>Parallelization</strong></td><td>Kod işi böler, LLM'ler aynı anda çalışır, kod birleştirir</td><td>Alt işler birbirinden bağımsızsa</td></tr><tr><td><strong>Orchestrator–worker</strong></td><td>Bir LLM işi dinamik böler, sonuçları bir LLM sentezler</td><td>Alt işler önceden bilinemiyorsa</td></tr><tr><td><strong>Evaluator–optimizer</strong></td><td>Bir LLM üretir, diğeri denetler; ret gerekçesiyle geri döner</td><td>Kalite ölçütü açıkça yazılabiliyorsa</td></tr></table></div>
+<div class="box box--example"><span class="box__label">Örnek · Aynı iş, iki desen</span>
+<p>“Bu metni 3 dile çevir”: işler baştan bellidir, kod üç çağrıyı paralel başlatır → <strong>parallelization</strong>.</p><p>“Bu şirketi araştır”: hangi başlıkların gerektiğini önce bir LLM belirlemelidir → <strong>orchestrator–worker</strong>.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Parallelization ile orchestrator–worker</span>
+<p>İkisinin şekli aynıdır: böl, çalıştır, birleştir. Fark bölen ve birleştirendedir. <strong>Kod</strong> ise parallelization, <strong>LLM</strong> ise orchestrator–worker.</p>
+</div>
+<div class="quiz" id="cse336-l1-q2">
+<p class="quiz__q">Destek mesajları önce “fatura / teknik / iade” diye sınıflandırılıp ilgili uzman prompt'a gidiyor. Hangi desen?</p>
+<button class="quiz__opt">Prompt chaining<span class="why">Zincirde her girdi aynı adımlardan geçer; burada yol girdiye göre değişiyor.</span></button>
+<button class="quiz__opt">Evaluator–optimizer<span class="why">Üretilen cevabı denetleyip geri gönderen bir döngü yok.</span></button>
+<button class="quiz__opt" data-correct>Routing<span class="why">Doğru: router yalnızca sınıflandırır, işi uzman yapar (separation of concerns).</span></button>
+</div>
+<div class="quiz" id="cse336-l1-q3">
+<p class="quiz__q">Bir planlayıcı LLM soruya göre 2 ile 8 arasında alt görev üretiyor ve başka bir LLM sonuçları birleştiriyor. Hangi desen?</p>
+<button class="quiz__opt" data-correct>Orchestrator–worker<span class="why">Doğru: görev sayısını ve içeriğini çalışma anında LLM belirliyor.</span></button>
+<button class="quiz__opt">Parallelization<span class="why">Görevler paralel çalışabilir ama bölmeyi kod değil LLM yapıyor.</span></button>
+<button class="quiz__opt">Routing<span class="why">Routing tek bir uzman seçer; burada iş bölünüp sonuçlar birleştiriliyor.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="zincirin-bedeli" data-min="4">
+<h2>Zincir uzadıkça güvenilirlik düşer</h2>
+<p>Her adım birbirinden bağımsız olarak $p$ olasılıkla doğru çalışıyorsa, $n$ adımlık zincirin tamamının doğru olma olasılığı $p^n$ olur. $p = 0{,}95$ için:</p>
+<div id="chain-stepper"></div>
+<p>Bu basitleştirilmiş bir modeldir; gerçek adımlar bağımsız olmayabilir. Yine de adımlar arasına neden <strong>gate</strong> (kod kontrolü) ve <strong>evaluator</strong> konduğunu gösterir: hata bir sonraki adıma taşınmadan yakalanır.</p>
+<div class="box box--rule"><span class="box__label">Kural · En basit yeterli deseni seç</span>
+<p>Tek çağrı yetiyorsa tek çağrı kullan. Yetmiyorsa sabit workflow'a, o da yetmiyorsa agent'a geç. Her adım gecikme, maliyet ve hata olasılığı ekler.</p>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const p = 0.95, frames = [];
+for (let n = 1; n <= 10; n++) {
+  const ok = Math.pow(p, n);
+  frames.push({ n, ok, caption: "<strong>" + n + " adım:</strong> zincirin tamamının doğru olma olasılığı %" + (ok * 100).toFixed(1).replace(".", ",") + "." });
+}
+const el = document.getElementById("chain-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "Adım başına %95 başarı ile zincirleme",
+  frames,
+  render(f, i, stage) {
+    const steps = Array.from({ length: 10 }, (_, k) => `<span style="flex:1;height:28px;border-radius:6px;border:1px solid var(--border-strong);background:${k < f.n ? "var(--accent)" : "var(--paper)"}"></span>`).join("");
+    stage.innerHTML = `<div style="display:flex;gap:4px;margin-bottom:10px">${steps}</div><div style="border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--paper)"><div style="width:${f.ok * 100}%;padding:8px 10px;box-sizing:border-box;background:var(--ok-bg);color:var(--fg);font-weight:600;white-space:nowrap">%${(f.ok * 100).toFixed(1).replace(".", ",")}</div></div>`;
+  }
+});
+})();
+</script>

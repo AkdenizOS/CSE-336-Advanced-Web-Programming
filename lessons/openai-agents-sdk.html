@@ -1,0 +1,116 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 2</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/028-day-1-understanding-async-python-the-foundation-for-openai-agents-sdk.md" target="_blank" rel="noopener noreferrer">Not 28 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/030-day-1-introduction-to-agent-runner-and-trace-classes-in-openai-agents-sdk.md" target="_blank" rel="noopener noreferrer">Not 30 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/035-day-2-converting-agents-into-tools-building-hierarchical-ai-systems.md" target="_blank" rel="noopener noreferrer">Not 35 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/036-day-2-agent-control-flow-when-to-use-handoffs-vs-agents-as-tools.md" target="_blank" rel="noopener noreferrer">Not 36 ↗</a></span>
+  </div>
+  <h1>OpenAI Agents SDK: Async, Runner, Tool ve Handoff</h1>
+  <p class="lead">Coroutine ve event loop, Agent–Runner–trace üçlüsü, agent-as-tool ile handoff arasındaki kontrol akışı farkı.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="asyncio" data-min="6">
+<h2>Önce asyncio: beklerken başka iş yap</h2>
+<p>LLM çağrısında program zamanının çoğunu ağ cevabını bekleyerek geçirir (<strong>I/O-bound</strong>). <code>async def</code> ile tanımlanan fonksiyonu çağırmak onu çalıştırmaz, bir <strong>coroutine nesnesi</strong> oluşturur. Çalışması için <code>await</code> edilmesi ya da bir task olarak planlanması gerekir.</p>
+<pre><code># Sırayla: süreler toplanır
+a = await Runner.run(agent1, msg)
+b = await Runner.run(agent2, msg)
+
+# Eşzamanlı: en uzun süre kadar bekler
+a, b = await asyncio.gather(Runner.run(agent1, msg), Runner.run(agent2, msg))</code></pre>
+<div id="async-stepper"></div>
+<p>Beklemeler için: sıralı süre $\sum t_i$, eşzamanlı süre yaklaşık $\max t_i$.</p>
+<div class="box box--trap"><span class="box__label">Tuzak · await her zaman paralel demek değildir</span>
+<p>Alt alta iki <code>await</code> sırayla çalışır. Eşzamanlılık <code>asyncio.gather</code> veya task ile gelir. Event loop aynı anda tek coroutine yürütür; kazanç, biri <em>beklerken</em> diğerine geçmesindendir. CPU yoğun bir hesap bu yolla hızlanmaz.</p>
+</div>
+<div class="quiz" id="cse336-l4-q1">
+<p class="quiz__q"><code>result = Runner.run(agent, "Merhaba")</code> satırından sonra <code>result</code> nedir?</p>
+<button class="quiz__opt">Agent'ın son metin cevabı<span class="why">Metin, await edilmiş sonucun <code>final_output</code> alanındadır.</span></button>
+<button class="quiz__opt" data-correct>Henüz çalışmamış bir coroutine nesnesi<span class="why">Doğru: <code>await</code> eklemeden içindeki kod yürütülmez.</span></button>
+<button class="quiz__opt">Arka planda çalışan bir thread<span class="why">asyncio burada yeni bir işletim sistemi thread'i açmaz.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="agent-runner-trace" data-min="4">
+<h2>Agent, Runner, trace</h2>
+<pre><code>from agents import Agent, Runner, trace
+
+agent = Agent(name="Jokester", instructions="You are a joke teller", model="gpt-4o-mini")
+
+with trace("Telling a joke"):
+    result = await Runner.run(agent, "Tell a joke about Autonomous AI Agents")
+    print(result.final_output)</code></pre>
+<ul><li><strong>Agent:</strong> model + <code>instructions</code> (system prompt) + araçlar</li><li><strong>Runner:</strong> agent loop'u senin yerine çalıştırır</li><li><strong>trace:</strong> çağrıları tek başlık altında kaydeder; kim, neyi, hangi sırayla çağırdı görürsün</li></ul>
+<div class="box box--intuition"><span class="box__label">Sezgi</span>
+<p>Önceki derste elle yazdığın <code>while</code> döngüsü ile <code>handle_tool_calls</code> fonksiyonu artık <code>Runner</code>'ın içinde. Kavram aynı, tekrar eden kod framework'te.</p>
+</div>
+</section>
+
+<section class="lsec" id="tool-handoff" data-min="6">
+<h2>Agent-as-tool mu, handoff mu?</h2>
+<p>Derste bir <strong>Sales Manager</strong>, üç satış agent'ını araç olarak kullanır. Sonra en iyi e-postayı biçimlendirip gönderecek <strong>Email Manager</strong>'a işi devreder.</p>
+<pre><code>tool1 = sales_agent1.as_tool(tool_name="sales_agent1",
+                             tool_description="Write a cold sales email")
+
+emailer_agent = Agent(name="Email Manager", instructions=INSTRUCTIONS,
+                      tools=[subject_tool, html_tool, send_html_email],
+                      handoff_description="Convert an email to HTML and send it")
+
+sales_manager = Agent(name="Sales Manager", instructions=SALES_INSTRUCTIONS,
+                      tools=[tool1, tool2, tool3], handoffs=[emailer_agent])</code></pre>
+<div class="table-wrap"><table><tr><th></th><th>Agent-as-tool</th><th>Handoff</th></tr><tr><td>Kontrol</td><td>Çağırana <strong>geri döner</strong></td><td>Yeni agent'a <strong>geçer</strong></td></tr><tr><td>Benzetme</td><td>Uzmana soru sormak</td><td>Dosyayı uzmana devretmek</td></tr><tr><td>Tanıtım metni</td><td><code>tool_description</code></td><td><code>handoff_description</code></td></tr></table></div>
+<div class="box box--rule"><span class="box__label">Kural · Seçim sorusu</span>
+<p>“Sonucu alıp işime devam edecek miyim?” Evet → <strong>tool</strong>. Hayır, kalan işi o bitirecek → <strong>handoff</strong>.</p>
+</div>
+<div class="quiz" id="cse336-l4-q2">
+<p class="quiz__q">Yönetici agent üç taslağı karşılaştırıp en iyisini seçecek. Yazar agent'lar nasıl bağlanmalı?</p>
+<button class="quiz__opt" data-correct><code>as_tool()</code> ile araç olarak<span class="why">Doğru: her taslaktan sonra kontrol yöneticiye dönmeli ki karşılaştırma yapabilsin.</span></button>
+<button class="quiz__opt">Handoff olarak<span class="why">İlk handoff'ta kontrol yazara geçer; yönetici üç taslağı birden göremez.</span></button>
+<button class="quiz__opt">Input guardrail olarak<span class="why">Guardrail girdiyi denetler, taslak üretmek için kullanılmaz.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="function-tool" data-min="3">
+<h2>@function_tool: şemayı fonksiyondan üret</h2>
+<pre><code>@function_tool
+def send_email(body: str) -&gt; dict[str, str]:
+    """Send out an email with the given body to all sales prospects"""
+    ...
+    return {"status": "success"}</code></pre>
+<p>Dekoratör; fonksiyon adı, type hint ve docstring'den JSON schema çıkarır. Bu yüzden docstring yalnızca insan için değildir: model aracı ne zaman kullanacağını buradan okur.</p>
+<div class="box box--example"><span class="box__label">Örnek · Belirsiz docstring</span>
+<p><code>"""Does email stuff"""</code> yerine <code>"""Send the final approved email to all prospects. Call only once."""</code> yaz. İkincisi hem amacı hem sınırı söyler.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Prompt bir güvenlik sınırı değildir</span>
+<p>“Call only once” bir yönlendirmedir, garanti değildir. E-postanın iki kez gitmemesi gerekiyorsa bunu fonksiyonun içinde, kodla engelle.</p>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const calls = [{ n: "Agent 1", t: 3 }, { n: "Agent 2", t: 5 }, { n: "Agent 3", t: 4 }];
+let acc = 0;
+const seq = calls.map((c) => { const s = acc; acc += c.t; return { ...c, s }; });
+const par = calls.map((c) => ({ ...c, s: 0 }));
+const total = acc, longest = Math.max(...calls.map((c) => c.t));
+const frames = [];
+for (let now = 0; now <= total; now++) {
+  const done = (list) => list.filter((c) => now >= c.s + c.t).length;
+  frames.push({ now, caption: "<strong>t = " + now + " sn:</strong> sıralı " + done(seq) + "/3, gather " + done(par) + "/3 tamamlandı." + (now === longest ? " gather bitti: en uzun çağrı " + longest + " sn." : now === total ? " Sıralı ancak şimdi bitti: toplam " + total + " sn." : "") });
+}
+const el = document.getElementById("async-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "Üç LLM çağrısı: sıralı await ve asyncio.gather",
+  frames,
+  interval: 700,
+  render(f, i, stage) {
+    const lane = (title, list) => `<p class="src" style="margin:8px 0 4px"><strong>${title}</strong></p>` + list.map((c) => {
+      const filled = Math.max(0, Math.min(c.t, f.now - c.s));
+      return `<div style="position:relative;height:24px;margin-bottom:4px;border:1px solid var(--border);border-radius:6px;background:var(--paper)"><div style="position:absolute;top:0;bottom:0;left:${c.s / total * 100}%;width:${filled / total * 100}%;border-radius:5px;background:${filled === c.t ? "var(--ok-bg)" : "var(--info-bg)"}"></div><span style="position:absolute;left:8px;top:2px;font-size:12px;color:var(--fg)">${c.n} · ${c.t} sn</span></div>`;
+    }).join("");
+    stage.innerHTML = lane("Sıralı await", seq) + lane("asyncio.gather", par);
+  }
+});
+})();
+</script>

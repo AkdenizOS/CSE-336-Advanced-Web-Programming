@@ -1,0 +1,111 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 1 · HW1–HW2</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/019-day-4-using-gemini-to-evaluate-gpt-4-responses-a-multi-llm-pipeline.md" target="_blank" rel="noopener noreferrer">Not 19 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/023-day-5-building-ai-assistants-implementing-tools-for-handling-unknown-questions.md" target="_blank" rel="noopener noreferrer">Not 23 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-1-career-agent/homework-1.md" target="_blank" rel="noopener noreferrer">Homework 1 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-2-career-agent/homework-2.md" target="_blank" rel="noopener noreferrer">Homework 2 ↗</a></span>
+  </div>
+  <h1>Kariyer Agent'ı: Evaluator ve İnsan Onayı</h1>
+  <p class="lead">Homework 1–2'nin kalbi: yapılandırılmış çıktı, evaluator–optimizer döngüsü, bilinmeyen soru tespiti ve bildirim.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="odev-mimarisi" data-min="4">
+<h2>Ödev ne istiyor?</h2>
+<p>Homework 1 ve 2, işverenden gelen mesaja senin adına cevap yazan bir <strong>Career Assistant</strong> ister. Dört parçası vardır:</p>
+<div class="table-wrap"><table><tr><th>Parça</th><th>Görevi</th></tr><tr><td><strong>Career Agent</strong></td><td>CV/profil bağlamıyla profesyonel, kısa ve kibar cevap üretir</td></tr><tr><td><strong>Response Evaluator</strong></td><td>Üslup, açıklık, bütünlük, güvenlik (uydurma yok) ve ilgiyi puanlar</td></tr><tr><td><strong>Notification tool</strong></td><td>Yeni mesaj gelince ve onaylı cevap gidince telefona bildirim yollar</td></tr><tr><td><strong>Unknown question tool</strong></td><td>Bilgi yetersizse veya güven düşükse insanı çağırır, olayı kaydeder</td></tr></table></div>
+<div class="box box--example"><span class="box__label">Örnek · Ödevin istediği 3 test</span>
+<ol><li>Standart mülakat daveti → doğrudan cevap</li><li>Teknik soru → profil bağlamıyla cevap</li><li>Bilinmeyen/güvensiz soru (ör. hukuki soru) → insan müdahalesi</li></ol>
+</div>
+</section>
+
+<section class="lsec" id="structured-output" data-min="4">
+<h2>Evaluator neden yapılandırılmış çıktı verir?</h2>
+<p>Evaluator “Fena değil ama biraz resmî olabilir” yazarsa <code>if</code> koşulu yazamazsın. <strong>Structured output</strong>, çıktıyı bir şemaya bağlar:</p>
+<pre><code>class Evaluation(BaseModel):
+    is_acceptable: bool
+    feedback: str
+
+response = client.beta.chat.completions.parse(
+    model=EVALUATOR_MODEL, messages=messages, response_format=Evaluation)
+evaluation = response.choices[0].message.parsed   # Evaluation nesnesi</code></pre>
+<p>Pydantic sınıfı JSON schema'ya çevrilir, model JSON üretir, kütüphane bunu tekrar nesneye dönüştürür.</p>
+<div class="box box--trap"><span class="box__label">Tuzak · Şemaya uygun olmak doğru olmak değildir</span>
+<p>Structured output <em>biçimi</em> garanti eder, <em>içeriği</em> değil. <code>is_acceptable: true</code> yine yanlış bir karar olabilir.</p>
+</div>
+<div class="quiz" id="cse336-l3-q1">
+<p class="quiz__q">Evaluator için structured output kullanmanın asıl kazancı nedir?</p>
+<button class="quiz__opt">Modelin asla hata yapmaması<span class="why">Biçim garanti edilir; karar yine yanlış olabilir.</span></button>
+<button class="quiz__opt" data-correct>Kararın kod tarafından güvenle okunup dallanmada kullanılması<span class="why">Doğru: <code>is_acceptable</code> bir boolean olduğu için akış koddan yönetilebilir.</span></button>
+<button class="quiz__opt">Evaluator'ın bağlama ihtiyaç duymaması<span class="why">Evaluator'a soru, geçmiş ve profil bağlamı yine verilmelidir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="dongu" data-min="6">
+<h2>Döngü: üret, değerlendir, düzelt, gerekirse insana sor</h2>
+<p>Aşağıdaki simülasyonda puan, taslağın üç ölçütü karşılayıp karşılamadığından hesaplanıyor. Eşik 80; en fazla 3 deneme var. İlk senaryo düzeliyor, ikincisi insana gidiyor.</p>
+<div id="eval-stepper"></div>
+<div class="box box--rule"><span class="box__label">Kural · Döngünün üç çıkışı</span>
+<ol><li><strong>Kabul:</strong> puan eşiği geçti → gönder ve bildir.</li><li><strong>Tekrar:</strong> eşik altı, hak var → feedback'i prompt'a ekleyip yeniden üret.</li><li><strong>İnsan:</strong> hak bitti ya da bilgi yok → dur, bildir, kaydet.</li></ol>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Feedback'siz tekrar</span>
+<p>Aynı prompt'u yeniden çalıştırmak optimizer değildir. Yeni denemeye <strong>reddedilen taslak</strong> ve <strong>ret gerekçesi</strong> eklenmelidir.</p>
+</div>
+</section>
+
+<section class="lsec" id="bilinmeyen-soru" data-min="4">
+<h2>Bilmediğini bilmek: human-in-the-loop</h2>
+<p>Dersteki kariyer agent'ı <code>record_unknown_question</code> aracını kullanır. Kural hem araç açıklamasında hem system prompt'ta yazılıdır: <em>“If you don't know the answer to any question, use your tool…”</em> Notlar bu tekrarın bilerek yapıldığını ve modelin araca yönelme olasılığını artırdığını anlatır.</p>
+<div class="box box--intuition"><span class="box__label">Sezgi · İyi stajyer</span>
+<p>İyi bir stajyer maaş pazarlığını senin adına bitirmez, “bunu size sormam gerekiyor” der. Agent'ın sınırını da böyle çiz: maaş eşiği, hukuki sorular, alan dışı derin teknik sorular, belirsiz teklifler.</p>
+</div>
+<div class="quiz" id="cse336-l3-q2">
+<p class="quiz__q">İşveren, sözleşmedeki rekabet yasağının geçerli olup olmadığını soruyor. Agent ne yapmalı?</p>
+<button class="quiz__opt">Genel hukuk bilgisiyle kesin bir cevap yazmalı<span class="why">Ödevde hukuki sorular insan müdahalesi tetikleyicisi olarak listelenir.</span></button>
+<button class="quiz__opt">Mesajı yok saymalı<span class="why">Olay kaydedilmeli ve kullanıcı bilgilendirilmelidir.</span></button>
+<button class="quiz__opt" data-correct>Bildirim yollamalı, olayı kaydetmeli ve insan kararı beklemeli<span class="why">Doğru: bu, Unknown Question Detection Tool'un tam görevidir.</span></button>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const CRITERIA = [
+  { key: "tone", name: "Profesyonel üslup", pts: 30 },
+  { key: "complete", name: "Soruyu tam yanıtlama", pts: 30 },
+  { key: "truthful", name: "Profille doğrulanan bilgi", pts: 40 }
+];
+const THRESHOLD = 80, MAX = 3;
+const scenarios = [
+  { name: "Mülakat daveti", known: true, draft: { tone: false, complete: false, truthful: true } },
+  { name: "Profilde olmayan teknoloji", known: false, draft: { tone: true, complete: true, truthful: false } }
+];
+const frames = [];
+for (const s of scenarios) {
+  let draft = { ...s.draft };
+  for (let attempt = 1; attempt <= MAX; attempt++) {
+    const score = CRITERIA.reduce((t, c) => t + (draft[c.key] ? c.pts : 0), 0);
+    const failed = CRITERIA.filter((c) => !draft[c.key]);
+    const pass = score >= THRESHOLD;
+    const decision = pass ? "Gönder + bildir" : attempt === MAX ? "Dur, insana sor" : "Feedback ile yeniden üret";
+    frames.push({ s: s.name, attempt, score, draft: { ...draft }, pass, decision,
+      caption: "<strong>" + s.name + ", deneme " + attempt + ":</strong> " + score + "/100. " + (failed.length ? "Eksik: " + failed.map((c) => c.name.toLowerCase()).join(", ") + ". " : "") + "Karar: <strong>" + decision + "</strong>." });
+    if (pass) break;
+    const fixable = failed.find((c) => c.key !== "truthful" || s.known);
+    if (fixable) draft = { ...draft, [fixable.key]: true };
+  }
+}
+const el = document.getElementById("eval-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "Evaluator–optimizer döngüsü (eşik 80, en fazla 3 deneme)",
+  frames,
+  interval: 2000,
+  render(f, i, stage) {
+    const rows = CRITERIA.map((c) => {
+      const ok = f.draft[c.key];
+      return `<div style="display:flex;justify-content:space-between;padding:7px 10px;border:1px solid ${ok ? "var(--ok)" : "var(--bad)"};border-radius:8px;background:${ok ? "var(--ok-bg)" : "var(--bad-bg)"};color:var(--fg);font-size:13px"><span>${c.name} (${c.pts})</span><strong>${ok ? "✓" : "✗"}</strong></div>`;
+    }).join("");
+    stage.innerHTML = `<p class="src" style="margin:0 0 8px">${f.s} · Deneme ${f.attempt}/${MAX}</p><div style="display:grid;gap:6px">${rows}</div><p style="margin:10px 0 0;color:var(--fg)"><strong>${f.score}/100</strong> → ${f.decision}</p>`;
+  }
+});
+})();
+</script>

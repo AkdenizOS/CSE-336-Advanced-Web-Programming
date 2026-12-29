@@ -1,0 +1,209 @@
+{
+ "$schema": "https://raw.githubusercontent.com/AkdenizOS/.github/main/schemas/course.schema.json",
+ "version": 2,
+ "code": "CSE 336",
+ "slug": "cse-336",
+ "repo": "CSE-336-Advanced-Web-Programming",
+ "title": "Advanced Web Programming",
+ "program": "cse",
+ "year": 3,
+ "lead": "Agentic AI ile modern web uygulamaları: tool calling, OpenAI Agents SDK, CrewAI, LangGraph, AutoGen ve MCP — etkileşimli dersler, haftalık notlar ve proje ödevleri.",
+ "start": {
+  "title": "İlk dersten başla",
+  "page": "?konu=agentic-workflow-patterns"
+ },
+ "questions": "exams/questions.json",
+ "parts": [
+  {
+   "id": "temel",
+   "title": "Temeller",
+   "note": "Workflow desenleri, tool calling ve HW1–HW2 kariyer agent'ı (Hafta 1)",
+   "items": [
+    {
+     "kind": "lesson",
+     "slug": "agentic-workflow-patterns",
+     "file": "lessons/agentic-workflow-patterns.html",
+     "title": "Agentic AI ve 5 İş Akışı Deseni",
+     "lecture": "Hafta 1",
+     "min": 17,
+     "desc": "Agent ile workflow arasındaki fark, agentic sistemlerin 5 işareti ve Anthropic'in 5 workflow deseni: hangisi hangi problemi çözer?"
+    },
+    {
+     "kind": "lesson",
+     "slug": "tool-calling-agent-loop",
+     "file": "lessons/tool-calling-agent-loop.html",
+     "title": "Tool Calling ve Agent Loop",
+     "lecture": "Hafta 1",
+     "min": 18,
+     "desc": "LLM bir aracı kendisi çalıştıramaz. Döngüyü senin kodun çevirir: şema, tool_calls, sonuç mesajı ve durma koşulu."
+    },
+    {
+     "kind": "lesson",
+     "slug": "evaluator-human-in-the-loop",
+     "file": "lessons/evaluator-human-in-the-loop.html",
+     "title": "Kariyer Agent'ı: Evaluator ve İnsan Onayı",
+     "lecture": "Hafta 1",
+     "min": 18,
+     "desc": "Homework 1–2'nin kalbi: yapılandırılmış çıktı, evaluator–optimizer döngüsü, bilinmeyen soru tespiti ve bildirim."
+    }
+   ]
+  },
+  {
+   "id": "frameworkler",
+   "title": "Agent framework'leri",
+   "note": "OpenAI Agents SDK, CrewAI, LangGraph ve AutoGen (Hafta 2–5)",
+   "items": [
+    {
+     "kind": "lesson",
+     "slug": "openai-agents-sdk",
+     "file": "lessons/openai-agents-sdk.html",
+     "title": "OpenAI Agents SDK: Async, Runner, Tool ve Handoff",
+     "lecture": "Hafta 2",
+     "min": 19,
+     "desc": "Coroutine ve event loop, Agent–Runner–trace üçlüsü, agent-as-tool ile handoff arasındaki kontrol akışı farkı."
+    },
+    {
+     "kind": "lesson",
+     "slug": "guardrails-deep-research",
+     "file": "lessons/guardrails-deep-research.html",
+     "title": "Guardrail'ler ve Deep Research Hattı",
+     "lecture": "Hafta 2",
+     "min": 19,
+     "desc": "Girdi ve çıktı guardrail'leri, tripwire, planner–search–writer hattı ve kontrolsüz döngünün bedeli."
+    },
+    {
+     "kind": "lesson",
+     "slug": "crewai-crews",
+     "file": "lessons/crewai-crews.html",
+     "title": "CrewAI: Agent, Task ve Crew",
+     "lecture": "Hafta 3",
+     "min": 18,
+     "desc": "Rol–hedef–geçmiş üçlüsü, sequential ve hierarchical süreç, context akışı, bellek türleri ve HW3 raporundaki gerçek crew."
+    },
+    {
+     "kind": "lesson",
+     "slug": "langgraph-state-machines",
+     "file": "lessons/langgraph-state-machines.html",
+     "title": "LangGraph: State, Node, Edge ve Checkpoint",
+     "lecture": "Hafta 4",
+     "min": 19,
+     "desc": "Agent'ı durum makinesi olarak kurmak: reducer, koşullu kenar, super-step, thread_id ve HW4–HW5'teki gerçek graflar."
+    },
+    {
+     "kind": "lesson",
+     "slug": "autogen-agents-runtime",
+     "file": "lessons/autogen-agents-runtime.html",
+     "title": "AutoGen: AgentChat Takımları ve Core Runtime",
+     "lecture": "Hafta 5",
+     "min": 18,
+     "desc": "AutoGen katmanları, RoundRobin takım ve sonlandırma koşulu, mesaj tabanlı Core agent'ları ve dağıtık runtime."
+    }
+   ]
+  },
+  {
+   "id": "mcp-uretim",
+   "title": "MCP ve üretim",
+   "note": "Model Context Protocol, Trading Floor ve mühendislik ilkeleri (Hafta 6)",
+   "items": [
+    {
+     "kind": "lesson",
+     "slug": "model-context-protocol",
+     "file": "lessons/model-context-protocol.html",
+     "title": "MCP: Host, Client, Server",
+     "lecture": "Hafta 6",
+     "min": 22,
+     "desc": "“AI'ın USB-C'si”: ne olduğu, ne olmadığı, stdio ve uzak bağlantı, FastMCP ile kendi sunucun ve güvenlik."
+    },
+    {
+     "kind": "lesson",
+     "slug": "agent-engineering-practice",
+     "file": "lessons/agent-engineering-practice.html",
+     "title": "Üretimde Agent Mühendisliği",
+     "lecture": "Hafta 6",
+     "min": 18,
+     "desc": "Framework seçimi, Trading Floor bitirme projesi, trace okuma ve dersin 10 kuralı: demodan güvenilir sisteme geçiş."
+    }
+   ]
+  },
+  {
+   "id": "alistirma",
+   "title": "Alıştırma",
+   "note": "Ders notlarından üretilmiş kavram soruları; çıkmış sınav değildir",
+   "items": [
+    {
+     "kind": "questions",
+     "title": "Konu Alıştırmaları (Kavram Kontrolü)",
+     "hash": "alistirma",
+     "count": 16
+    }
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 1 · Agentic AI temelleri",
+   "file": "resources/notes/week-1-foundations/README.md"
+  },
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 2 · OpenAI Agents SDK",
+   "file": "resources/notes/week-2-openai-agents-sdk/README.md"
+  },
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 3 · CrewAI",
+   "file": "resources/notes/week-3-crewai/README.md"
+  },
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 4 · LangGraph",
+   "file": "resources/notes/week-4-langgraph/README.md"
+  },
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 5 · AutoGen",
+   "file": "resources/notes/week-5-autogen/README.md"
+  },
+  {
+   "group": "Haftalık notlar",
+   "title": "Hafta 6 · MCP",
+   "file": "resources/notes/week-6-mcp/README.md"
+  },
+  {
+   "group": "Ders duyurusu",
+   "title": "Dönem başı duyurusu (syllabus ve değerlendirme)",
+   "file": "resources/notes/course-announcement.txt"
+  }
+ ],
+ "assignments": [
+  {
+   "title": "Homework 1 · Career Assistant AI Agent",
+   "file": "assignments/homework-1-career-agent/homework-1.md"
+  },
+  {
+   "title": "Homework 2 · Career Assistant AI Agent (yönerge)",
+   "file": "assignments/homework-2-career-agent/homework-2.md"
+  },
+  {
+   "title": "Homework 2 · Efeos planlama belgesi (öğrenci çalışması)",
+   "file": "assignments/homework-2-career-agent/efeos-roadmap.pdf"
+  },
+  {
+   "title": "Homework 3 · Crew AI (yönerge)",
+   "file": "assignments/homework-3-crewai/homework-3.md"
+  },
+  {
+   "title": "Homework 3 · CrewAI raporu (öğrenci çalışması)",
+   "file": "assignments/homework-3-crewai/crewai-report.pdf"
+  },
+  {
+   "title": "Homework 4 · LangGraph raporu (öğrenci çalışması)",
+   "file": "assignments/homework-4-langgraph/langgraph-report.pdf"
+  },
+  {
+   "title": "Homework 5 · MCP raporu (öğrenci çalışması)",
+   "file": "assignments/homework-5-mcp/mcp-report.pdf"
+  }
+ ]
+}

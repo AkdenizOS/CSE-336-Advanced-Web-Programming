@@ -1,0 +1,128 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 1</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/017-day-4-resources-vs-tools-two-ways-to-enhance-llm-capabilities-in-agentic-ai.md" target="_blank" rel="noopener noreferrer">Not 17 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/022-day-5-llm-tool-calls-demystified-how-to-process-and-execute-function-requests.md" target="_blank" rel="noopener noreferrer">Not 22 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-1-foundations/027-day-5-extra-building-your-first-agent-loop-with-openai-tools-from-scratch.md" target="_blank" rel="noopener noreferrer">Not 27 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-5-mcp/mcp-report.pdf" target="_blank" rel="noopener noreferrer">HW5 raporu ↗</a></span>
+  </div>
+  <h1>Tool Calling ve Agent Loop</h1>
+  <p class="lead">LLM bir aracı kendisi çalıştıramaz. Döngüyü senin kodun çevirir: şema, tool_calls, sonuç mesajı ve durma koşulu.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="resource-tool" data-min="3">
+<h2>Resource bilgi verir, tool eylem yaptırır</h2>
+<p>Havayolu asistanına bütün bilet fiyatlarını prompt içinde verirsen bu bir <strong>resource</strong> (bağlam bilgisi) olur. <code>get_price(city)</code> fonksiyonunu çağırabilmesini sağlarsan bu bir <strong>tool</strong> olur.</p>
+<div class="box box--rule"><span class="box__label">Kural</span>
+<ul><li><strong>Resource:</strong> LLM'i bilgiyle donatır. <strong>RAG</strong>, yalnızca soruyla ilgili parçayı seçip prompt'a koyan daha akıllı bir resource yöntemidir.</li><li><strong>Tool:</strong> LLM'e, isteğe bağlı kullanabileceği bir eylem sunar.</li></ul>
+</div>
+<div class="quiz" id="cse336-l2-q1">
+<p class="quiz__q">CV metnini system prompt'a eklemek hangisine örnektir?</p>
+<button class="quiz__opt" data-correct>Resource<span class="why">Doğru: modele yalnızca okuyacağı bağlam verildi, bir eylem değil.</span></button>
+<button class="quiz__opt">Tool<span class="why">Modelin çağırabileceği bir fonksiyon tanımlanmadı.</span></button>
+<button class="quiz__opt">Handoff<span class="why">Kontrol başka bir agent'a devredilmiyor.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="tool-call-anatomisi" data-min="5">
+<h2>Bir tool call'un anatomisi</h2>
+<p>Modele araçların <strong>JSON schema</strong> tanımını yollarsın. Model aracı kullanmak isterse metin yerine <code>tool_calls</code> listesi döndürür. Her öğede üç bilgi vardır: <code>id</code>, <code>function.name</code> ve <strong>string halindeki JSON</strong> <code>function.arguments</code>.</p>
+<pre><code>def handle_tool_calls(tool_calls):
+    results = []
+    for tool_call in tool_calls:                       # liste: birden çok çağrı olabilir
+        name = tool_call.function.name
+        args = json.loads(tool_call.function.arguments)  # string -&gt; dict
+        result = TOOLS[name](**args)
+        results.append({
+            "role": "tool",
+            "content": json.dumps(result),
+            "tool_call_id": tool_call.id,              # hangi isteğin cevabı?
+        })
+    return results</code></pre>
+<div class="box box--trap"><span class="box__label">Tuzak · globals() ile araç bulmak</span>
+<p>Derste <code>globals().get(tool_name)</code> kısayolu gösterilir. Kısa bir deney için pratiktir, fakat model çıktısının herhangi bir global fonksiyonu adlandırmasına izin verir. Üründe yukarıdaki gibi açık bir <code>TOOLS</code> sözlüğü (allowlist) kullan.</p>
+</div>
+<div class="quiz" id="cse336-l2-q2">
+<p class="quiz__q">Model aynı cevapta iki araç istedi. Sonuçların doğru isteklerle eşleşmesini ne sağlar?</p>
+<button class="quiz__opt">Sonuçların listedeki sırası<span class="why">Sıraya güvenilmez; eşleşme açık bir kimlikle yapılır.</span></button>
+<button class="quiz__opt" data-correct>Her sonuç mesajındaki <code>tool_call_id</code><span class="why">Doğru: değer, modelin ürettiği <code>tool_call.id</code> ile aynı olmalıdır.</span></button>
+<button class="quiz__opt"><code>role: "tool"</code> alanı<span class="why">Bu alan mesajın türünü söyler, hangi çağrıya ait olduğunu söylemez.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="agent-loop" data-min="6">
+<h2>Agent loop: araçları hedefe kadar döngüde çalıştır</h2>
+<p>Dersin güncel tanımı: <em>“An agent runs tools in a loop to achieve a goal.”</em> Aşağıda gerçek bir döngü tarayıcıda çalışıyor. Modelin yerini, mesaj geçmişine bakıp cevap üreten küçük bir fonksiyon alıyor. Her adımda <strong>kimin</strong> çalıştığına dikkat et.</p>
+<div id="loop-stepper"></div>
+<pre><code>while True:
+    response = client.chat.completions.create(model=MODEL, messages=messages, tools=tools)
+    choice = response.choices[0]
+    if choice.finish_reason != "tool_calls":
+        break                                   # model son cevabını verdi
+    messages.append(choice.message)             # 1) isteği geçmişe ekle
+    messages.extend(handle_tool_calls(choice.message.tool_calls))  # 2) sonuçları ekle</code></pre>
+<div class="box box--intuition"><span class="box__label">Sezgi · Mektup arkadaşı</span>
+<p>LLM her mektupta seni unutan bir arkadaş gibidir. Ona her seferinde bütün yazışmayı yeniden yollarsın. “Şu hesabı yapar mısın?” yazarsa hesabı sen yapar, sonucu ekler ve tekrar yollarsın.</p>
+</div>
+</section>
+
+<section class="lsec" id="durma-ve-baglam" data-min="4">
+<h2>Durma koşulu ve bağlam bütçesi</h2>
+<p>Model hiç “bitti” demezse döngü sonsuza gider. Bu yüzden adım sınırı gerekir. Depodaki HW5 raporunda anlatılan Spotter asistanı <code>DEFAULT_MAX_STEPS = 12</code> kullanır ve eski araç sonuçlarını <code>compactMessages</code> ile kısaltır.</p>
+<div class="box box--example"><span class="box__label">Örnek · Bağlam neden şişer?</span>
+<p>Her turda geçmişin tamamı yeniden yollanır. Her tur yaklaşık $k$ token eklerse $n$ turda okunan toplam girdi $k + 2k + \dots + nk = k\,n(n+1)/2$ olur. Yani toplam girdi tur sayısıyla <strong>karesel</strong> büyür.</p>
+</div>
+<div class="box box--rule"><span class="box__label">Kural · Güvenli döngü</span>
+<ul><li>En fazla adım sayısı ve zaman aşımı koy.</li><li>Araç hatasını modele anlaşılır metin olarak döndür; model planını düzeltebilsin.</li><li>Uzun ve eski araç çıktılarını kısalt.</li></ul>
+</div>
+<div class="quiz" id="cse336-l2-q3">
+<p class="quiz__q">Agent loop'u gerçekte kim çalıştırır?</p>
+<button class="quiz__opt">LLM sağlayıcısının sunucusundaki model<span class="why">Model durumsuzdur (stateless); her çağrıda yalnızca token üretir.</span></button>
+<button class="quiz__opt">Aracın kendisi<span class="why">Araç yalnızca çağrıldığında çalışır ve sonuç döndürür.</span></button>
+<button class="quiz__opt" data-correct>Senin yazılımın (ya da kullandığın framework)<span class="why">Doğru: modeli çağıran, aracı çalıştıran ve tekrar çağıran koddur.</span></button>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const TOOLS = {
+  get_rate: ({ pair }) => ({ pair, rate: 0.78 }),
+  send_push: ({ text }) => ({ sent: true, length: text.length })
+};
+function model(messages) {
+  const results = messages.filter((m) => m.role === "tool");
+  if (results.length === 0) return { tool: "get_rate", args: { pair: "USD/GBP" } };
+  if (results.length === 1) return { tool: "send_push", args: { text: "USD/GBP: " + JSON.parse(results[0].content).rate } };
+  return { text: "Kuru buldum (" + JSON.parse(results[0].content).rate + ") ve bildirimi gönderdim." };
+}
+const messages = [{ role: "user", content: "Güncel USD/GBP kurunu bana bildirim olarak gönder." }];
+const frames = [];
+const snap = (who, caption) => frames.push({ who, caption, messages: messages.map((m) => ({ ...m })) });
+snap("Kod", "Kullanıcı mesajı geçmişe eklendi. Kod modeli çağırmaya hazır.");
+for (let turn = 1; turn <= 5; turn++) {
+  const out = model(messages);
+  if (out.text) {
+    messages.push({ role: "assistant", content: out.text });
+    snap("LLM", "<strong>Tur " + turn + ":</strong> araç isteği yok, son cevap geldi. Döngü biter.");
+    break;
+  }
+  messages.push({ role: "assistant", content: "tool_call → " + out.tool + "(" + JSON.stringify(out.args) + ")" });
+  snap("LLM", "<strong>Tur " + turn + ":</strong> model yalnızca <code>" + out.tool + "</code> çağrısını <em>istedi</em>. Henüz hiçbir şey çalışmadı.");
+  messages.push({ role: "tool", content: JSON.stringify(TOOLS[out.tool](out.args)) });
+  snap("Kod", "<strong>Tur " + turn + ":</strong> aracı kod çalıştırdı, sonucu geçmişe ekledi ve modeli yeniden çağıracak.");
+}
+const el = document.getElementById("loop-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "Mesaj geçmişi büyürken agent loop",
+  frames,
+  interval: 1800,
+  render(f, i, stage) {
+    const rows = f.messages.map((m, k) => {
+      const last = k === f.messages.length - 1;
+      return `<div style="display:flex;gap:10px;padding:7px 10px;border:1px solid ${last ? "var(--accent)" : "var(--border-strong)"};border-radius:8px;background:var(--paper);color:var(--fg);font-size:13px"><strong style="min-width:72px">${m.role}</strong><span style="overflow-wrap:anywhere">${Lab.esc(m.content)}</span></div>`;
+    }).join("");
+    stage.innerHTML = `<p class="src" style="margin:0 0 8px">Şu an çalışan: <strong>${f.who}</strong></p><div style="display:grid;gap:6px">${rows}</div>`;
+  }
+});
+})();
+</script>

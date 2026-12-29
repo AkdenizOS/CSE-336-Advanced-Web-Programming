@@ -1,0 +1,131 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 6 · HW5</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/108-day-1-intro-to-mcp-the-usb-c-of-agentic-ai.md" target="_blank" rel="noopener noreferrer">Not 108 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/109-day-1-understanding-mcp-hosts-clients-and-servers.md" target="_blank" rel="noopener noreferrer">Not 109 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/115-day-2-wiring-business-logic-into-your-mcp-server.md" target="_blank" rel="noopener noreferrer">Not 115 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/118-day-3-exploring-types-of-mcp-servers-and-agent-memory.md" target="_blank" rel="noopener noreferrer">Not 118 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-5-mcp/mcp-report.pdf" target="_blank" rel="noopener noreferrer">HW5 raporu ↗</a></span>
+  </div>
+  <h1>MCP: Host, Client, Server</h1>
+  <p class="lead">“AI'ın USB-C'si”: ne olduğu, ne olmadığı, stdio ve uzak bağlantı, FastMCP ile kendi sunucun ve güvenlik.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="mcp-nedir" data-min="4">
+<h2>MCP nedir, ne değildir?</h2>
+<p><strong>Model Context Protocol</strong>, Anthropic'in duyurduğu açık bir standarttır. Başkasının yazdığı aracı kendi agent'ına ek entegrasyon kodu yazmadan bağlamanı sağlar.</p>
+<div class="box box--rule"><span class="box__label">Kural · Üç yapı taşı</span>
+<ul><li><strong>Tools:</strong> çağrılabilir eylemler (en yaygın kullanım)</li><li><strong>Resources:</strong> okunabilir veri ve bağlam</li><li><strong>Prompts:</strong> paylaşılabilir prompt şablonları</li></ul>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · MCP bir agent framework'ü değildir</span>
+<p>Agent'ı MCP “içinde” yazmazsın ve agent loop değişmez. Kendi fonksiyonunu yalnızca kendi agent'ında kullanacaksan <code>@function_tool</code> yeterlidir. MCP'nin değeri <strong>paylaşımda</strong> ortaya çıkar.</p>
+</div>
+<div class="box box--intuition"><span class="box__label">Sezgi · N × M yerine N + M</span>
+<p>$N$ uygulama ile $M$ araç arasında özel bağlantı yazarsan $N \times M$ entegrasyon gerekir. Ortak protokolle her taraf standardı bir kez uygular: $N + M$. 5 uygulama ve 20 araç için 100 yerine 25.</p>
+</div>
+</section>
+
+<section class="lsec" id="host-client-server" data-min="6">
+<h2>Host, client, server</h2>
+<ul><li><strong>Host:</strong> agent'ı çalıştıran uygulama (Claude Desktop, kendi Python kodun)</li><li><strong>Client:</strong> host'un içindeki bağlantı parçası; her client <strong>tek</strong> server'a bağlanır</li><li><strong>Server:</strong> araç, kaynak ve prompt sunan ayrı program</li></ul>
+<p>Aşağıda JSON-RPC mesajları, küçük bir hesap sunucusuyla gerçekten üretiliyor:</p>
+<div id="mcp-stepper"></div>
+<div class="quiz" id="cse336-l9-q1">
+<p class="quiz__q">Bir host; dosya, web arama ve hesap sunucularını kullanıyor. Kaç MCP client vardır?</p>
+<button class="quiz__opt">1<span class="why">Tek client birden çok server'a bağlanmaz.</span></button>
+<button class="quiz__opt" data-correct>3<span class="why">Doğru: client–server ilişkisi bire birdir.</span></button>
+<button class="quiz__opt">0, host doğrudan bağlanır<span class="why">Bağlantıyı host içindeki client'lar kurar.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="transport" data-min="4">
+<h2>Yerel mi, uzak mı? Transport seçimi</h2>
+<div class="table-wrap"><table><tr><th>Kurulum</th><th>Transport</th><th>Örnek</th></tr><tr><td>Yerel server, yerel kaynak</td><td>stdio</td><td>SQLite hesap sunucusu</td></tr><tr><td>Yerel server, uzak API</td><td>stdio</td><td>Senin makinende çalışan, web'e giden arama sunucusu</td></tr><tr><td>Uzak (hosted) server</td><td>HTTP tabanlı</td><td>Şirketin barındırdığı ortak sunucu</td></tr></table></div>
+<p><strong>stdio</strong>'da client, sunucuyu alt süreç olarak başlatır; standart girdi/çıktı üzerinden konuşurlar. Python sunucuları çoğunlukla <code>uvx</code>, JavaScript sunucuları <code>npx</code> ile çalıştırılır.</p>
+<div class="box box--trap"><span class="box__label">Tuzak · “Server” uzakta demek değildir</span>
+<p>Derse göre en yaygın kurulum yerel server'ın uzak API çağırmasıdır. İnternete çıkması onu “remote MCP server” yapmaz; belirleyici olan <em>sunucu kodunun nerede çalıştığıdır</em>.</p>
+</div>
+<div class="box box--rule"><span class="box__label">Kural · SSE ve Streamable HTTP</span>
+<p>Ders notları uzak bağlantı için <strong>SSE</strong>'yi anlatır. MCP belirtiminin 2025-03-26 sürümü HTTP+SSE yerine <strong>Streamable HTTP</strong>'yi getirdi. Yeni projede onu tercih et, eski kaynaklarda SSE göreceğini bil.</p>
+</div>
+<div class="quiz" id="cse336-l9-q2">
+<p class="quiz__q">Bilgisayarında <code>uvx</code> ile başlatılan hava durumu sunucusu internetten veri çekiyor. Bu hangi kurulumdur?</p>
+<button class="quiz__opt" data-correct>Yerel server + uzak kaynak, stdio ile<span class="why">Doğru: kod yerelde çalışır, yalnızca verisi uzaktadır.</span></button>
+<button class="quiz__opt">Uzak (hosted) MCP server<span class="why">Sunucu süreci senin makinende.</span></button>
+<button class="quiz__opt">MCP client<span class="why">Client host'un içindedir; bu program araç sunuyor.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="kendi-sunucun" data-min="5">
+<h2>Kendi sunucun: FastMCP</h2>
+<pre><code>from mcp.server.fastmcp import FastMCP
+from accounts import Account
+
+mcp = FastMCP("accounts_server")
+
+@mcp.tool()
+async def get_balance(name: str) -&gt; float:
+    """Get the cash balance of the given account name."""
+    return Account.get(name).balance
+
+@mcp.resource("accounts://strategy/{name}")
+async def read_strategy(name: str) -&gt; str:
+    return Account.get(name).strategy
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")</code></pre>
+<pre><code>params = {"command": "uv", "args": ["run", "accounts_server.py"]}
+async with MCPServerStdio(params=params, client_session_timeout_seconds=30) as server:
+    agent = Agent(name="account_manager", instructions=INSTRUCTIONS,
+                  model="gpt-4o-mini", mcp_servers=[server])
+    result = await Runner.run(agent, "What is my balance?")</code></pre>
+<p>Sunucu ince bir katmandır; iş mantığı <code>accounts.py</code>'de kalır. Böylece MCP olmadan da test edilebilir.</p>
+<div class="box box--example"><span class="box__label">Örnek · HW5: iki yönlü MCP</span>
+<p>Giraffle hem <strong>server</strong>'dır (<code>notes_search</code>, <code>notes_create</code> araçlarını Claude Desktop'a açar) hem <strong>client</strong>'tır (asistanı Spotter, ayarlara eklenen dış sunuculardaki araçları kullanır).</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · stdio sunucusunda print()</span>
+<p>stdio'da standart çıktı protokol kanalıdır. <code>print()</code> ile yazılan hata ayıklama metni mesajları bozabilir; log'u <code>stderr</code>'e yaz.</p>
+</div>
+</section>
+
+<section class="lsec" id="guvenlik" data-min="3">
+<h2>Güvenlik: bir MCP sunucusu kurmak kod çalıştırmaktır</h2>
+<p>Pazar yerinden (ör. Smithery, mcp.so) bulduğun yerel sunucu, senin kullanıcı yetkilerinle çalışır. Araç çıktısı da modele girdi olduğu için içindeki talimatlar agent'ı yönlendirebilir (<strong>prompt injection</strong>).</p>
+<div class="box box--rule"><span class="box__label">Kural · Bağlamadan önce</span>
+<ul><li>Yayıncıyı ve kaynak kodunu kontrol et.</li><li>Anahtara yalnızca gereken yetkiyi ver.</li><li>Para, silme ve gönderme gibi eylemlerde insan onayı iste.</li></ul>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const accounts = { ed: 8000 };
+const TOOLS = [{ name: "get_balance", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } }];
+const handlers = {
+  initialize: () => ({ capabilities: { tools: {} }, serverInfo: { name: "accounts_server" } }),
+  "tools/list": () => ({ tools: TOOLS }),
+  "tools/call": (p) => ({ content: [{ type: "text", text: String(accounts[p.arguments.name]) }] })
+};
+const notes = {
+  initialize: ["Client oturumu açar, sürüm ve yetenekler konuşulur.", "Server hangi yetenekleri sunduğunu bildirir."],
+  "tools/list": ["<strong>Keşif:</strong> client araç listesini ister.", "Araç adı ve şeması döner. Host bunları modele tanıtır."],
+  "tools/call": ["Model <code>get_balance</code> istedi; host çağrıyı client üzerinden yollar.", "Server aracı çalıştırdı. Sonuç agent loop'ta modele geri verilir."]
+};
+const calls = [["initialize", {}], ["tools/list", {}], ["tools/call", { name: "get_balance", arguments: { name: "ed" } }]];
+const frames = [];
+calls.forEach(([method, params], k) => {
+  const id = k + 1;
+  frames.push({ dir: "→", json: { jsonrpc: "2.0", id, method, params }, caption: notes[method][0] });
+  frames.push({ dir: "←", json: { jsonrpc: "2.0", id, result: handlers[method](params) }, caption: notes[method][1] });
+});
+const el = document.getElementById("mcp-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "MCP oturumu (sadeleştirilmiş JSON-RPC)",
+  frames,
+  interval: 2000,
+  render(f, i, stage) {
+    const card = (t, on) => `<span style="padding:8px 12px;border:2px solid ${on ? "var(--accent)" : "var(--border-strong)"};border-radius:8px;background:var(--paper);color:var(--fg);font-size:13px;font-weight:600">${t}</span>`;
+    const out = f.dir === "→";
+    stage.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:10px">${card("Host [ Client ]", out)}<strong style="color:var(--accent);font-size:20px">${f.dir}</strong>${card("MCP Server", !out)}</div><div style="padding:10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--paper);color:var(--fg);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere">${Lab.esc(JSON.stringify(f.json, null, 2))}</div>`;
+  }
+});
+})();
+</script>

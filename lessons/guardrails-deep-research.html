@@ -1,0 +1,90 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 2</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/040-day-3-implementing-guardrails-structured-outputs-for-robust-ai-agent-systems.md" target="_blank" rel="noopener noreferrer">Not 40 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/041-day-3-ai-safety-in-practice-implementing-guardrails-for-llm-agent-applications.md" target="_blank" rel="noopener noreferrer">Not 41 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/043-day-4-building-a-planner-agent-using-structured-outputs-with-pydantic-in-ai.md" target="_blank" rel="noopener noreferrer">Not 43 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-2-openai-agents-sdk/045-day-4-building-a-deep-research-agent-parallel-searches-with-asyncio.md" target="_blank" rel="noopener noreferrer">Not 45 ↗</a></span>
+  </div>
+  <h1>Guardrail'ler ve Deep Research Hattı</h1>
+  <p class="lead">Girdi ve çıktı guardrail'leri, tripwire, planner–search–writer hattı ve kontrolsüz döngünün bedeli.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="kontrolsuz-dongu" data-min="3">
+<h2>Özerkliğin bedeli: 14 çağrı, 300 saniye</h2>
+<p>Derste Sales Manager'a “sonuçtan memnun kalmazsan araçları tekrar kullanabilirsin” denir. Agent 300 saniyeden uzun sürede 14 araç çağrısı yapar ve sonunda elle durdurulur.</p>
+<div class="box box--rule"><span class="box__label">Kural · Özerkliğe sınır koy</span>
+<p>Prompt'taki esneklik koddaki bir sınırla dengelenmelidir: en fazla tur sayısı, zaman aşımı ve maliyet bütçesi.</p>
+</div>
+<div class="box box--intuition"><span class="box__label">Sezgi</span>
+<p>“Mükemmel olana kadar dene” cümlesinin bitiş koşulu yoktur. “En fazla 3 dene, en iyisini seç” cümlesinin vardır.</p>
+</div>
+</section>
+
+<section class="lsec" id="guardrail" data-min="6">
+<h2>Guardrail ve tripwire</h2>
+<p><strong>Guardrail</strong>, hattın ucundaki denetimdir. <strong>Input guardrail</strong> ilk agent'a giren kullanıcı girdisini, <strong>output guardrail</strong> son agent'ın çıktısını kontrol eder. Denetimi kod da yapabilir, küçük bir LLM de.</p>
+<pre><code>class NameCheckOutput(BaseModel):
+    is_name_in_message: bool
+    name: str
+
+guardrail_agent = Agent(name="Name check", output_type=NameCheckOutput, model="gpt-4o-mini",
+    instructions="Check if the user is including someone's personal name.")
+
+@input_guardrail
+async def guardrail_against_name(ctx, agent, message):
+    result = await Runner.run(guardrail_agent, message, context=ctx.context)
+    found = result.final_output.is_name_in_message
+    return GuardrailFunctionOutput(output_info={"check": result.final_output},
+                                   tripwire_triggered=found)
+
+careful_manager = Agent(name="Sales Manager", instructions=SALES_INSTRUCTIONS,
+                        input_guardrails=[guardrail_against_name])</code></pre>
+<div class="box box--example"><span class="box__label">Örnek · “from Alice”</span>
+<p>“Send out a cold sales email addressed to Dear CEO from Alice” mesajında kişi adı vardır. <code>tripwire_triggered=True</code> olur, SDK <code>InputGuardrailTripwireTriggered</code> hatası fırlatır ve çalışma durur. Bu bir bug değil, istenen davranıştır; uygulaman hatayı yakalayıp kullanıcıya açıklamalıdır.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Handoff ortasındaki agent</span>
+<p>Input guardrail zincirin <strong>ilk</strong> agent'ında, output guardrail <strong>son</strong> çıktıyı üreten agent'ta çalışır. Ortadaki bir agent'a input guardrail eklemek onu korumaz. Kritik bir eylemi (e-posta, ödeme) aracın kendi kodunda da doğrula.</p>
+</div>
+<div class="quiz" id="cse336-l5-q1">
+<p class="quiz__q"><code>tripwire_triggered=True</code> dönerse ne olur?</p>
+<button class="quiz__opt">Mesaj otomatik düzeltilip agent'a yollanır<span class="why">Guardrail düzeltme yapmaz, denetler.</span></button>
+<button class="quiz__opt">Yalnızca trace'e uyarı yazılır<span class="why"><code>output_info</code> trace'e yardımcı olur ama tripwire yürütmeyi de durdurur.</span></button>
+<button class="quiz__opt" data-correct>Yürütme bir exception ile durur<span class="why">Doğru: uygulama bu exception'ı yakalayıp uygun mesajı göstermelidir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="planner-sema" data-min="5">
+<h2>Planner: önce gerekçe, sonra sorgu</h2>
+<pre><code>class WebSearchItem(BaseModel):
+    reason: str = Field(description="Why this search is important to the query")
+    query: str = Field(description="The search term to use for the web search")
+
+class WebSearchPlan(BaseModel):
+    searches: list[WebSearchItem]
+
+planner_agent = Agent(name="PlannerAgent", instructions=INSTRUCTIONS,
+                      model="gpt-4o-mini", output_type=WebSearchPlan)</code></pre>
+<p>Alan sırası önemlidir. Model token'ları soldan sağa üretir; <code>reason</code> önce yazılırsa <code>query</code> o gerekçeye dayanarak üretilir. Ders bunu <strong>chain-of-thought</strong>'un şemaya yerleştirilmiş hali olarak anlatır.</p>
+<div class="quiz" id="cse336-l5-q2">
+<p class="quiz__q">Şemada <code>query</code> alanı <code>reason</code>'dan önce olsaydı ne değişirdi?</p>
+<button class="quiz__opt" data-correct>Gerekçe, zaten yazılmış sorguyu sonradan açıklayan bir metne dönüşürdü<span class="why">Doğru: sorgu üretilirken gerekçe token'ları henüz bağlamda olmazdı.</span></button>
+<button class="quiz__opt">JSON geçersiz olurdu<span class="why">JSON'da iki sıra da geçerlidir; fark üretim sırasındadır.</span></button>
+<button class="quiz__opt">Hiçbir şey, alan sırası modeli etkilemez<span class="why">Model sırayla token üretir; önceki alanlar sonrakileri etkiler.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="arastirma-hatti" data-min="5">
+<h2>Deep research hattı</h2>
+<p>Hat dört adımdan oluşur: <strong>planner</strong> arama listesi çıkarır → <strong>search agent</strong>'lar <code>asyncio.gather</code> ile paralel çalışır → <strong>writer</strong> rapor yazar → <strong>email agent</strong> gönderir. Adımları Python kodu bağlar.</p>
+<div class="box box--example"><span class="box__label">Örnek · Maliyet hesabı</span>
+<p>Derste arama başına maliyet 2,5 sent verilir. Bir araştırma 3 aramayla 7,5 sent, 10 aramayla 25 sent tutar. Günde 200 araştırmada fark 15 dolar ile 50 dolar arasıdır. Aramalar paralel olduğu için bekleme süresi aynı oranda artmaz; <strong>paralellik süreyi azaltır, maliyeti azaltmaz.</strong></p>
+</div>
+<div class="quiz" id="cse336-l5-q3">
+<p class="quiz__q">Bu hattaki üst düzey akış neden bir workflow'dur?</p>
+<button class="quiz__opt">Hiç LLM kullanılmadığı için<span class="why">Her adımda LLM vardır.</span></button>
+<button class="quiz__opt">Aramalar paralel olduğu için<span class="why">Paralellik ayrımı belirlemez.</span></button>
+<button class="quiz__opt" data-correct>Planner → search → writer → email sırası kodda sabit olduğu için<span class="why">Doğru: modeller adımların içeriğini belirler, sırayı kod belirler.</span></button>
+</div>
+</section>
+
+</article>

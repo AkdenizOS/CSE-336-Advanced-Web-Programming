@@ -1,0 +1,92 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 3 · HW3</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-3-crewai/050-day-1-crew-ai-framework-explained-agents-tasks-processing-modes-tutorial.md" target="_blank" rel="noopener noreferrer">Not 50 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-3-crewai/055-day-2-building-crew-ai-projects-tools-context-google-search-integration.md" target="_blank" rel="noopener noreferrer">Not 55 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-3-crewai/059-day-3-implementing-pydantic-outputs-in-crew-ai-stock-picker-agent-tutorial.md" target="_blank" rel="noopener noreferrer">Not 59 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-3-crewai/061-day-4-crew-ai-memory-vector-storage-sql-implementation-for-ai-agents.md" target="_blank" rel="noopener noreferrer">Not 61 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-3-crewai/crewai-report.pdf" target="_blank" rel="noopener noreferrer">HW3 raporu ↗</a></span>
+  </div>
+  <h1>CrewAI: Agent, Task ve Crew</h1>
+  <p class="lead">Rol–hedef–geçmiş üçlüsü, sequential ve hierarchical süreç, context akışı, bellek türleri ve HW3 raporundaki gerçek crew.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="uc-kavram" data-min="4">
+<h2>Üç kavram: Agent, Task, Crew</h2>
+<ul><li><strong>Agent:</strong> <code>role</code>, <code>goal</code> ve <code>backstory</code> ile tanımlanan, LLM kullanan birim</li><li><strong>Task:</strong> <code>description</code>, <code>expected_output</code> ve sorumlu agent</li><li><strong>Crew:</strong> agent ve task'ların takımı</li></ul>
+<p>OpenAI Agents SDK'da yalnızca <code>instructions</code> yazarsın. CrewAI seni rol, hedef ve geçmiş yazmaya zorlar; yani daha <strong>opinionated</strong> (kuralcı) bir framework'tür.</p>
+<div class="box box--intuition"><span class="box__label">Sezgi · Şirket benzetmesi</span>
+<p>Agent bir çalışan, task ona verilen iş emri, crew ise proje ekibidir. Aynı çalışana birden çok iş emri verilebilir.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Kuralcılığın bedeli</span>
+<p>Bu yapı iyi prompt yazmaya yardım eder. Ancak son system prompt'u framework kurduğu için beklenmedik bir davranışın nedenini bulmak zorlaşabilir.</p>
+</div>
+<div class="quiz" id="cse336-l6-q1">
+<p class="quiz__q">Hangi kavramın OpenAI Agents SDK'da doğrudan bir karşılığı yoktur?</p>
+<button class="quiz__opt">Agent<span class="why">İki framework'te de vardır.</span></button>
+<button class="quiz__opt" data-correct>Task<span class="why">Doğru: açıklaması ve beklenen çıktısı olan ayrı iş nesnesi CrewAI'ye özgüdür.</span></button>
+<button class="quiz__opt">Tool<span class="why">Araçlar iki framework'te de vardır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="proje-yapisi" data-min="4">
+<h2>Proje yapısı: YAML'da metin, Python'da bağlantı</h2>
+<div class="table-wrap"><table><tr><th>Dosya</th><th>İçerik</th></tr><tr><td><code>config/agents.yaml</code></td><td>Rol, hedef, geçmiş</td></tr><tr><td><code>config/tasks.yaml</code></td><td>Açıklama, beklenen çıktı, <code>{topic}</code> gibi yer tutucular</td></tr><tr><td><code>crew.py</code></td><td><code>@CrewBase</code>, <code>@agent</code>, <code>@task</code>, <code>@crew</code></td></tr><tr><td><code>main.py</code></td><td><code>kickoff(inputs={...})</code> ile girdiler</td></tr></table></div>
+<pre><code>@CrewBase
+class Debate():
+    @agent
+    def debater(self) -&gt; Agent:
+        return Agent(config=self.agents_config["debater"])
+
+    @task
+    def propose(self) -&gt; Task:
+        return Task(config=self.tasks_config["propose"])
+
+    @crew
+    def crew(self) -&gt; Crew:
+        return Crew(agents=self.agents, tasks=self.tasks, process=Process.sequential)</code></pre>
+<p>Beş adım: <code>crewai create crew ad</code> → YAML'ları doldur → <code>crew.py</code> → <code>main.py</code> → <code>crewai run</code>. Model seçimi LiteLLM biçimindedir: <code>sağlayıcı/model</code>, örneğin <code>openai/gpt-4o-mini</code>.</p>
+</section>
+
+<section class="lsec" id="surec-ve-context" data-min="5">
+<h2>Süreç türü ve context</h2>
+<div class="box box--rule"><span class="box__label">Kural</span>
+<ul><li><strong>Process.sequential:</strong> task'lar tanımlandıkları sırayla çalışır.</li><li><strong>Process.hierarchical:</strong> bir yönetici, task'ları agent'lara dağıtır. <code>manager_llm</code> veya <code>manager_agent</code> gerekir.</li><li><strong>context=[task_a]:</strong> <code>task_a</code> çıktısını bu task'ın prompt'una taşır.</li></ul>
+</div>
+<div class="box box--example"><span class="box__label">Örnek · HW3 raporundaki özetleyici</span>
+<p>Graffle not editöründe iki crew vardır. Özet crew'unda <code>note_reader</code> notu analiz eder (<code>analyze_note</code>), <code>summarizer</code> bu analizi <code>context=[analyze]</code> ile alıp 3–5 cümlelik özet yazar. Akış: tarayıcı → Next.js route → FastAPI → <code>crew.kickoff(inputs)</code>.</p>
+</div>
+<pre><code>analyze = Task(description="Analyze the note titled '{title}'...", agent=note_reader,
+               expected_output="Structured analysis of main topics and key concepts.")
+summarize = Task(description="Write a clear summary in 3-5 sentences.", agent=summarizer,
+                 expected_output="A clear 3-5 sentence summary.", context=[analyze])
+crew = Crew(agents=[note_reader, summarizer], tasks=[analyze, summarize],
+            process=Process.sequential)
+result = crew.kickoff(inputs={"title": title, "note": note_text})</code></pre>
+<div class="quiz" id="cse336-l6-q2">
+<p class="quiz__q">Görevlerin sırası ve sahibi baştan belli: analiz et, sonra özetle. Hangi süreç uygundur?</p>
+<button class="quiz__opt" data-correct>Sequential<span class="why">Doğru: dağıtım kararı gerekmez; yönetici LLM yalnızca maliyet ve belirsizlik ekler.</span></button>
+<button class="quiz__opt">Hierarchical<span class="why">Yönetici, işi kimin yapacağı çalışma anında belirlenecekse anlamlıdır.</span></button>
+<button class="quiz__opt">İki süreç aynı anda<span class="why">Bir crew tek bir process değeriyle çalışır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="cikti-ve-bellek" data-min="5">
+<h2>Yapılandırılmış çıktı ve bellek</h2>
+<p>HW3'teki bağlantı önericisi modelden JSON ister ve <code>json.loads</code> başarısız olursa regex ile diziyi ayıklar. Derste gösterilen daha sağlam yol <code>output_pydantic</code> kullanmaktır:</p>
+<pre><code>class LinkSuggestion(BaseModel):
+    title: str = Field(description="Title of an existing note")
+    reason: str = Field(description="Why this link enriches the note")
+
+class LinkSuggestions(BaseModel):
+    suggestions: list[LinkSuggestion]
+
+Task(config=self.tasks_config["suggest_links"], output_pydantic=LinkSuggestions)</code></pre>
+<div class="table-wrap"><table><tr><th>Bellek (derste kullanılan sürüm)</th><th>Depo</th><th>Ne tutar?</th></tr><tr><td>Short-term</td><td>Vektör veritabanı (Chroma, RAG)</td><td>Yakın zamandaki etkileşimler</td></tr><tr><td>Long-term</td><td>SQLite</td><td>Zamanla biriken önemli sonuçlar</td></tr><tr><td>Entity</td><td>Vektör veritabanı (RAG)</td><td>Kişi, yer ve kavramlar</td></tr><tr><td>Contextual</td><td>Ayrı depo yok</td><td>Üçünün birlikte kullanımının adı</td></tr></table></div>
+<div class="quiz" id="cse336-l6-q3">
+<p class="quiz__q">Contextual memory için hangisi doğrudur?</p>
+<button class="quiz__opt">Ayrı bir SQL veritabanıdır<span class="why">SQLite kullanan long-term memory'dir.</span></button>
+<button class="quiz__opt">Yalnızca kullanıcı tercihlerini tutar<span class="why">Bu tanım user memory'ye yakındır.</span></button>
+<button class="quiz__opt" data-correct>Short-term, long-term ve entity belleğin birlikte kullanımını anlatan çatı terimdir<span class="why">Doğru: üçünden gelen bilgi tek bir bağlam olarak prompt'a eklenir.</span></button>
+</div>
+</section>
+
+</article>

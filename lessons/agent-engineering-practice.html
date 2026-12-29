@@ -1,0 +1,69 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 6</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/124-day-4-how-trading-agents-operate-and-make-decisions.md" target="_blank" rel="noopener noreferrer">Not 124 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/126-day-5-which-agent-framework-should-you-pick.md" target="_blank" rel="noopener noreferrer">Not 126 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/128-day-5-advice-for-selecting-agentic-frameworks.md" target="_blank" rel="noopener noreferrer">Not 128 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-6-mcp/129-day-5-10-essential-lessons-for-building-agent-solutions.md" target="_blank" rel="noopener noreferrer">Not 129 ↗</a></span>
+  </div>
+  <h1>Üretimde Agent Mühendisliği</h1>
+  <p class="lead">Framework seçimi, Trading Floor bitirme projesi, trace okuma ve dersin 10 kuralı: demodan güvenilir sisteme geçiş.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="framework-secimi" data-min="4">
+<h2>Hangi framework?</h2>
+<p>Eğitmenin cevabı: seçim sandığın kadar önemli değil. Kavramlar ortak; ekibine ve istediğin kontrol düzeyine uyanı seç.</p>
+<div class="table-wrap"><table><tr><th>Framework</th><th>Güçlü yanı</th><th>Bedeli</th></tr><tr><td><strong>OpenAI Agents SDK</strong></td><td>Hafif, esnek, MCP ile kolay çalışır</td><td>Kalıcılık ve süreç yönetimi büyük ölçüde sende</td></tr><tr><td><strong>CrewAI</strong></td><td>Hazır yapı, YAML ile hızlı başlangıç</td><td>Son prompt'u görmek ve hata ayıklamak zorlaşır</td></tr><tr><td><strong>LangGraph</strong></td><td>Tekrarlanabilirlik, checkpoint, LangSmith ile izleme</td><td>Öğrenilecek kavram çok</td></tr><tr><td><strong>AutoGen Core</strong></td><td>Farklı ve dağıtık agent'ların mesajlaşması</td><td>Agent mantığını sen yazarsın</td></tr></table></div>
+<div class="box box--rule"><span class="box__label">Kural · MCP ve A2A</span>
+<p><strong>MCP</strong> agent'ı araç ve veriye bağlar. Google'ın duyurduğu <strong>A2A</strong> (Agent-to-Agent) ise agent'ların birbirini <em>Agent Card</em> ile keşfedip konuşmasını hedefler. İkisi rakip değil, tamamlayıcıdır.</p>
+</div>
+<div class="quiz" id="cse336-l10-q1">
+<p class="quiz__q">İş akışı onay için günlerce bekleyebilmeli ve sunucu yeniden başlasa da kaldığı yerden sürmeli. Bu listeden en doğal seçim hangisi?</p>
+<button class="quiz__opt">Tek bir uzun süreli while döngüsü<span class="why">Süreç kapanınca bellekteki durum kaybolur.</span></button>
+<button class="quiz__opt">CrewAI sequential crew<span class="why">Task sırasını kurar; bekleyip kaldığı yerden devam etmek ana gücü değildir.</span></button>
+<button class="quiz__opt" data-correct>Kalıcı checkpointer kullanan LangGraph<span class="why">Doğru: interrupt + kalıcı checkpoint tam bu ihtiyaca yöneliktir. HW5 de bu yolu kullanır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="trading-floor" data-min="4">
+<h2>Trading Floor: her şey bir arada</h2>
+<p>Bitirme projesinde 10.000 dolar sanal parayla başlayan dört yatırımcı agent (Warren, George, Ray, Cathie) vardır. Notlardaki kurulum 6 MCP sunucusu, 44 araç ve 2 resource kullanır.</p>
+<ul><li><strong>Role göre araç:</strong> trader hesap, bildirim ve piyasa verisi sunucularını; researcher web, arama ve bellek sunucularını alır.</li><li><strong>Yalıtılmış bellek:</strong> her agent'ın kendi SQLite dosyası vardır.</li><li><strong>Bağlam enjeksiyonu:</strong> tarih, ad ve hesap durumu araçla sorulmaz, doğrudan prompt'a yazılır.</li></ul>
+<div class="box box--example"><span class="box__label">Örnek · İyi hata mesajı</span>
+<p>Trader, Tesla almak ister. Araç <code>Insufficient funds to buy shares</code> döndürür. Agent nedenini anlar ve özetinde bu alımı yapılmış gibi göstermez. İş kuralı prompt'ta değil <strong>aracın kodunda</strong> olduğu için aşılamaz.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Eğitim simülasyonu</span>
+<p>Bu proje bir öğrenme aracıdır. Kısa süreli sanal kazanç, stratejinin gerçek piyasada işe yaradığını göstermez.</p>
+</div>
+<div class="quiz" id="cse336-l10-q2">
+<p class="quiz__q">Agent'ın bugünün tarihini bilmesi gerekiyor. Derse göre en sade çözüm hangisi?</p>
+<button class="quiz__opt"><code>get_current_date</code> aracı eklemek<span class="why">Çalışır, fakat fazladan tur, token ve hata noktası ekler.</span></button>
+<button class="quiz__opt" data-correct>Tarihi prompt'a kodla eklemek<span class="why">Doğru: değer zaten biliniyorsa bağlama doğrudan koy.</span></button>
+<button class="quiz__opt">Modelin eğitim verisine güvenmek<span class="why">Model güncel tarihi eğitim verisinden bilemez.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="on-kural" data-min="6">
+<h2>Dersin 10 kuralı</h2>
+<ol><li><strong>Problemden başla,</strong> çözümden değil.</li><li><strong>Bir ölçüt belirle</strong> ve onun için veri topla.</li><li>Başta <strong>özerklik yerine workflow</strong> seç.</li><li><strong>Aşağıdan yukarı</strong> kur; dev mimari çizerek başlama.</li><li><strong>Basit başla,</strong> sonra ekle.</li><li><strong>Güçlü modelle kanıtla,</strong> sonra küçült.</li><li>“Bellek” yerine <strong>bağlam</strong> düşün: modelin neyi görmesi gerekiyor?</li><li>Sorunların çoğu <strong>prompt</strong> ile çözülür.</li><li><strong>Trace'lere bak;</strong> doğru cevap verse bile.</li><li><strong>Bilim insanı gibi dene;</strong> ölç, karşılaştır.</li></ol>
+<div class="box box--intuition"><span class="box__label">Sezgi · Neden aşağıdan yukarı?</span>
+<p>Beş agent'lık sistemi tek seferde kurup çalışmadığını görürsen beş şüphelin olur. Birer birer eklersen şüpheli her zaman son eklediğindir.</p>
+</div>
+<div class="quiz" id="cse336-l10-q3">
+<p class="quiz__q">Agent doğru cevabı veriyor. Trace'te aynı aramayı 6 kez yaptığı görülüyor. Ne yapmalısın?</p>
+<button class="quiz__opt">Hiçbir şey, cevap doğru<span class="why">Gereksiz çağrı maliyet ve gecikmedir, başka girdide hataya dönüşebilir.</span></button>
+<button class="quiz__opt">Hemen modeli fine-tune etmek<span class="why">Ders önce prompt'u düzeltmeyi önerir.</span></button>
+<button class="quiz__opt" data-correct>Prompt'u ve araç çıktısını netleştirip sonucu yeniden ölçmek<span class="why">Doğru: Kural 8, 9 ve 10'un birlikte uygulanması.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="olcme" data-min="4">
+<h2>Ölçmeden iyileştirme olmaz</h2>
+<p>Evaluator'ın iyi olup olmadığını nasıl bilirsin? Örnek bir küme etiketle ve kararlarını say. Diyelim 50 cevaptan 20'si gerçekten kötü; evaluator 24 cevabı reddetti, bunların 18'i gerçekten kötüydü.</p>
+<p>$$\text{precision} = \frac{18}{24} = 0{,}75 \qquad \text{recall} = \frac{18}{20} = 0{,}90$$</p>
+<p>Kötü cevapların %90'ı yakalanıyor, ama retlerin dörtte biri gereksiz tekrar üretiyor. Artık “prompt'u sıkılaştırmalı mıyım?” sorusunu sayıyla tartışabilirsin.</p>
+<div class="box box--trap"><span class="box__label">Tuzak · Vibe ile değerlendirme</span>
+<p>Üç denemede iyi görünmesi kanıt değildir. LLM çıktısı değişkendir; sabit bir test kümesi kullan ve her değişiklikte yeniden çalıştır.</p>
+</div>
+</section>
+
+</article>

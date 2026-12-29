@@ -1,0 +1,142 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip">Hafta 4 · HW4</span>
+    <span class="src">Kaynak: <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-4-langgraph/070-day-1-langgraph-theory-core-components-for-building-advanced-agent-systems.md" target="_blank" rel="noopener noreferrer">Not 70 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-4-langgraph/072-day-2-mastering-langgraph-how-to-define-state-objects-use-reducers.md" target="_blank" rel="noopener noreferrer">Not 72 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-4-langgraph/078-day-3-langgraph-checkpointing-how-to-maintain-memory-between-conversations.md" target="_blank" rel="noopener noreferrer">Not 78 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/resources/notes/week-4-langgraph/083-day-4-creating-llm-feedback-loops-worker-evaluator-implementation-in-langgraph.md" target="_blank" rel="noopener noreferrer">Not 83 ↗</a> · <a href="https://github.com/AkdenizOS/CSE-336-Advanced-Web-Programming/blob/main/assignments/homework-4-langgraph/langgraph-report.pdf" target="_blank" rel="noopener noreferrer">HW4 raporu ↗</a></span>
+  </div>
+  <h1>LangGraph: State, Node, Edge ve Checkpoint</h1>
+  <p class="lead">Agent'ı durum makinesi olarak kurmak: reducer, koşullu kenar, super-step, thread_id ve HW4–HW5'teki gerçek graflar.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="graf-kavramlari" data-min="4">
+<h2>State, node, edge</h2>
+<div class="box box--rule"><span class="box__label">Kural</span>
+<ul><li><strong>State:</strong> uygulamanın o anki fotoğrafı</li><li><strong>Node:</strong> state alıp güncelleme döndüren fonksiyon; <em>işi yapar</em></li><li><strong>Edge:</strong> sıradaki node'u belirler; sabit ya da koşullu olabilir</li></ul>
+</div>
+<div class="box box--intuition"><span class="box__label">Sezgi · Masa oyunu</span>
+<p>State tahtanın o anki halidir, node bir hamledir, edge sıranın kime geçtiğini söyler. Checkpoint ise her hamleden sonra çekilen fotoğraftır: oyuna istediğin fotoğraftan devam edebilirsin.</p>
+</div>
+<p>Kurulum beş adımdır: State sınıfını tanımla → <code>StateGraph</code> başlat → node ekle → edge ekle → <code>compile()</code>. Buraya kadar hiçbir şey çalışmaz; çalışma <code>invoke()</code> ile başlar.</p>
+<pre><code>graph_builder = StateGraph(State)              # sınıfın kendisi, State() değil
+graph_builder.add_node("chatbot", chatbot)
+graph_builder.add_node("tools", ToolNode(tools))
+graph_builder.add_edge(START, "chatbot")
+graph_builder.add_conditional_edges("chatbot", tools_condition)   # "tools" ya da END
+graph_builder.add_edge("tools", "chatbot")     # sonuç modele geri döner
+graph = graph_builder.compile()</code></pre>
+<div class="quiz" id="cse336-l7-q1">
+<p class="quiz__q">Yukarıda <code>add_edge("tools", "chatbot")</code> unutulursa ne olur?</p>
+<button class="quiz__opt">Araç hiç çalışmaz<span class="why">Koşullu kenar hâlâ tools node'una götürür.</span></button>
+<button class="quiz__opt" data-correct>Araç çalışır ama model sonucu görüp cevap yazamaz<span class="why">Doğru: araç sonucu chatbot'a dönmediği için agent loop kapanmaz.</span></button>
+<button class="quiz__opt">State silinir<span class="why">Kenar eksikliği state'i silmez; yalnızca akış ilerlemez.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="reducer" data-min="4">
+<h2>Reducer: yeni değer eskisiyle nasıl birleşir?</h2>
+<pre><code>class State(TypedDict):
+    messages: Annotated[list, add_messages]   # reducer: listeye ekler
+    feedback: str                              # reducer yok: üzerine yazar</code></pre>
+<p>Node, state'in tamamını değil yalnızca değişen alanları döndürür. LangGraph her alan için <strong>reducer</strong>'ı uygular. <code>Annotated</code> içindeki ek bilgiyi Python yok sayar, LangGraph okur.</p>
+<div class="box box--example"><span class="box__label">Örnek · HW4'teki reducer</span>
+<p>TypeScript sürümünde <code>plan: Annotation({ reducer: (_, y) =&gt; y, default: () =&gt; [] })</code> yazılmıştır. <code>(_, y) =&gt; y</code> “eskiyi at, yeniyi al” demektir; her adımda planın güncel hali tutulur.</p>
+</div>
+<div class="box box--trap"><span class="box__label">Tuzak · Paralel node'lar aynı alana yazarsa</span>
+<p>Aynı super-step'teki iki node reducer'sız bir alana birlikte yazarsa hangisinin kalacağı belirsizdir ve LangGraph hata verir. Birleşmesi gereken alanlara reducer tanımla.</p>
+</div>
+<div class="quiz" id="cse336-l7-q2">
+<p class="quiz__q"><code>messages</code> alanında 4 mesaj var, node <code>{"messages": [yeni]}</code> döndürdü. <code>add_messages</code> ile sonuç kaç mesajdır?</p>
+<button class="quiz__opt">1<span class="why">Reducer olmasaydı üzerine yazılır ve 1 kalırdı.</span></button>
+<button class="quiz__opt">4<span class="why">Node'un güncellemesi yok sayılmaz.</span></button>
+<button class="quiz__opt" data-correct>5<span class="why">Doğru: yeni kimlikli mesaj listeye eklenir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="worker-evaluator" data-min="6">
+<h2>Sidekick: araç döngüsü + değerlendirme döngüsü</h2>
+<p>Dersteki Sidekick grafında iki döngü vardır: <code>worker ⇄ tools</code> ve <code>worker ⇄ evaluator</code>. Aşağıdaki grafı küçük bir JavaScript motoru gerçekten yürütüyor; router fonksiyonları nottakiyle aynı mantığı kullanıyor.</p>
+<div id="graph-stepper"></div>
+<pre><code>def worker_router(state: State) -&gt; str:
+    last = state["messages"][-1]
+    return "tools" if getattr(last, "tool_calls", None) else "evaluator"
+
+def route_based_on_evaluation(state: State) -&gt; str:
+    if state["success_criteria_met"] or state["user_input_needed"]:
+        return "END"
+    return "worker"</code></pre>
+<div class="box box--trap"><span class="box__label">Tuzak · Sonsuz döngü</span>
+<p>Evaluator aynı hatayı sürekli reddedebilir. <code>recursion_limit</code> son emniyet kemeridir: ders notlarında varsayılanı 25 olarak geçer, sürümüne göre belgeden doğrula. HW4 açıkça <code>recursionLimit: 64</code> verir. İlk çözüm ise tekrar eden hatada <code>user_input_needed</code> ile insana dönmektir.</p>
+</div>
+</section>
+
+<section class="lsec" id="checkpoint" data-min="5">
+<h2>Super-step, checkpoint ve thread</h2>
+<p>LangGraph belgelerine göre <strong>super-step</strong>, graf node'ları üzerinde tek bir yinelemedir. Paralel node'lar aynı super-step'te, ardışık node'lar ayrı super-step'lerdedir. <strong>Checkpointer</strong> her super-step'te state'i kaydeder.</p>
+<pre><code>graph = graph_builder.compile(checkpointer=MemorySaver())
+config = {"configurable": {"thread_id": "1"}}
+graph.invoke({"messages": [("user", "Adım Efe")]}, config=config)
+graph.invoke({"messages": [("user", "Adım ne?")]}, config=config)   # hatırlar</code></pre>
+<p><code>MemorySaver</code> RAM'de tutar, süreç kapanınca silinir. Kalıcılık için SQLite ya da Postgres checkpointer kullanılır. Eski bir <code>checkpoint_id</code> ile geçmişteki bir noktadan devam etmeye <strong>time travel</strong> denir.</p>
+<div class="box box--trap"><span class="box__label">Tuzak · Notlardaki iki farklı super-step anlatımı</span>
+<p>75 numaralı not super-step'i “grafın tam bir invoke'u” diye özetler, aynı notta alıntılanan resmî tanım ve 78 numaralı not ise yukarıdaki gibidir. Resmî tanımı kullan: tek bir <code>invoke()</code> birçok super-step içerebilir.</p>
+</div>
+<div class="box box--example"><span class="box__label">Örnek · HW5'te insan onayı</span>
+<p>Gelen kutusu düzenleme grafı bir plan önerir, <code>approvalNode</code> içinde <strong>interrupt</strong> ile durur ve state'i Postgres'e yazar. Kullanıcı onaylayınca aynı thread'den devam edip yalnızca onaylananları uygular.</p>
+</div>
+<div class="quiz" id="cse336-l7-q3">
+<p class="quiz__q">İki kullanıcının konuşmaları birbirine karışıyor. İlk neye bakarsın?</p>
+<button class="quiz__opt" data-correct>İki kullanıcının aynı <code>thread_id</code> ile çağrılıp çağrılmadığına<span class="why">Doğru: thread_id, checkpoint'lerin hangi konuşmaya ait olduğunu belirler.</span></button>
+<button class="quiz__opt">Reducer'ın mesajları eklemesine<span class="why">Ekleme davranışı normaldir; sorun yanlış geçmişin yüklenmesidir.</span></button>
+<button class="quiz__opt"><code>recursion_limit</code> değerine<span class="why">Bu sınır adım sayısını kısıtlar, konuşmaları ayırmaz.</span></button>
+</div>
+</section>
+
+</article>
+<script>
+(function(){
+const nodes = {
+  worker(s) {
+    if (!s.messages.some((m) => m.startsWith("tool:"))) return { messages: ["ai: tool_call search"] };
+    return { messages: [s.feedback ? "ai: 3 uçuş, tarihleriyle" : "ai: 3 uçuş (tarih yok)"] };
+  },
+  tools() { return { messages: ["tool: 3 uçuş bulundu"] }; },
+  evaluator(s) {
+    const ok = s.messages[s.messages.length - 1].includes("tarihleriyle");
+    const feedback = ok ? "Ölçüt karşılandı" : "Tarihler eksik";
+    return { messages: ["ai: evaluator → " + feedback], feedback, met: ok };
+  }
+};
+const reducers = { messages: (a, b) => a.concat(b) };
+const edges = {
+  worker: (s) => (s.messages[s.messages.length - 1].includes("tool_call") ? "tools" : "evaluator"),
+  tools: () => "worker",
+  evaluator: (s) => (s.met ? "END" : "worker")
+};
+let state = { messages: ["user: Uçuş bul, tarihleri yaz"], feedback: "", met: false }, at = "worker";
+const frames = [{ at: "START", next: at, state, step: 0, caption: "Başlangıç state'i yüklendi. <code>START</code> sabit kenarla <code>worker</code>'a gider." }];
+for (let step = 1; at !== "END" && step <= 25; step++) {
+  const update = nodes[at](state);
+  const merged = { ...state };
+  for (const k of Object.keys(update)) merged[k] = reducers[k] ? reducers[k](state[k], update[k]) : update[k];
+  state = merged;
+  const next = edges[at](state);
+  frames.push({ at, next, state, step, caption: "<strong>Super-step " + step + ":</strong> <code>" + at + "</code> çalıştı, <code>" + Object.keys(update).join(", ") + "</code> güncellendi, checkpoint alındı. Sıradaki: <code>" + next + "</code>." });
+  at = next;
+}
+const el = document.getElementById("graph-stepper");
+if (el && window.Lab) Lab.stepper(el, {
+  title: "Worker–tools–evaluator grafı",
+  frames,
+  interval: 1800,
+  render(f, i, stage) {
+    const nav = ["START", "worker", "tools", "evaluator", "END"].map((n) => {
+      const on = n === f.at, nx = n === f.next;
+      return `<span style="padding:6px 10px;border-radius:8px;font-size:13px;color:var(--fg);font-weight:${on ? 700 : 500};border:2px ${nx ? "dashed" : "solid"} ${on || nx ? "var(--accent)" : "var(--border-strong)"};background:${on ? "var(--info-bg)" : "var(--paper)"}">${n}</span>`;
+    }).join("");
+    const msgs = f.state.messages.map((m) => `<div style="padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--paper);color:var(--fg);font-size:13px">${Lab.esc(m)}</div>`).join("");
+    stage.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${nav}</div><div style="display:grid;gap:4px">${msgs}</div><p class="src" style="margin:8px 0 0">feedback: <strong>${f.state.feedback || "(boş)"}</strong> · success_criteria_met: <strong>${f.state.met}</strong></p>`;
+  }
+});
+})();
+</script>

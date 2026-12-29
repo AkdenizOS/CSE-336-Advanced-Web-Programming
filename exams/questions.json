@@ -1,0 +1,404 @@
+{
+ "$schema": "https://raw.githubusercontent.com/AkdenizOS/.github/main/schemas/questions.schema.json",
+ "version": 2,
+ "groups": [
+  {
+   "id": "alistirma",
+   "title": "Konu Alıştırmaları (Kavram Kontrolü)",
+   "note": "Hafta 1–6 ders notlarından ve ödevlerden üretilmiş 16 özgün kavram sorusu (çıkmış sınav değildir)",
+   "exam": "practice",
+   "primary": true
+  }
+ ],
+ "topics": [
+  {
+   "id": "agentic-workflow-patterns",
+   "title": "Agentic AI ve 5 İş Akışı Deseni",
+   "lesson": "agentic-workflow-patterns"
+  },
+  {
+   "id": "tool-calling-agent-loop",
+   "title": "Tool Calling ve Agent Loop",
+   "lesson": "tool-calling-agent-loop"
+  },
+  {
+   "id": "evaluator-human-in-the-loop",
+   "title": "Kariyer Agent'ı: Evaluator ve İnsan Onayı",
+   "lesson": "evaluator-human-in-the-loop"
+  },
+  {
+   "id": "openai-agents-sdk",
+   "title": "OpenAI Agents SDK: Async, Runner, Tool ve Handoff",
+   "lesson": "openai-agents-sdk"
+  },
+  {
+   "id": "guardrails-deep-research",
+   "title": "Guardrail'ler ve Deep Research Hattı",
+   "lesson": "guardrails-deep-research"
+  },
+  {
+   "id": "crewai-crews",
+   "title": "CrewAI: Agent, Task ve Crew",
+   "lesson": "crewai-crews"
+  },
+  {
+   "id": "langgraph-state-machines",
+   "title": "LangGraph: State, Node, Edge ve Checkpoint",
+   "lesson": "langgraph-state-machines"
+  },
+  {
+   "id": "autogen-agents-runtime",
+   "title": "AutoGen: AgentChat Takımları ve Core Runtime",
+   "lesson": "autogen-agents-runtime"
+  },
+  {
+   "id": "model-context-protocol",
+   "title": "MCP: Host, Client, Server",
+   "lesson": "model-context-protocol"
+  },
+  {
+   "id": "agent-engineering-practice",
+   "title": "Üretimde Agent Mühendisliği",
+   "lesson": "agent-engineering-practice"
+  }
+ ],
+ "papers": [],
+ "questions": [
+  {
+   "id": "alistirma-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "agentic-workflow-patterns"
+   ],
+   "exam": "practice",
+   "number": "1",
+   "lang": "tr",
+   "stem": "Bir LLM taslak yazıyor, ikinci LLM taslağı reddedip gerekçesini ilk modele geri gönderiyor. Bu hangi workflow desenidir?",
+   "options": [
+    "Routing",
+    "Prompt chaining",
+    "Evaluator–optimizer",
+    "Parallelization"
+   ],
+   "answer": 2,
+   "why": "Ret gerekçesinin üreticiye geri döndüğü döngü evaluator–optimizer desenidir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 1)"
+  },
+  {
+   "id": "alistirma-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "agentic-workflow-patterns"
+   ],
+   "exam": "practice",
+   "number": "2",
+   "lang": "tr",
+   "stem": "Parallelization ile orchestrator–worker desenini ayıran temel fark nedir?",
+   "options": [
+    "Kullanılan modelin boyutu",
+    "İşi bölen ve birleştirenin kod mu yoksa LLM mi olduğu",
+    "Çağrıların aynı anda çalışıp çalışmaması",
+    "Araç kullanılıp kullanılmaması"
+   ],
+   "answer": 1,
+   "why": "Parallelization'da işi kod böler ve birleştirir; orchestrator–worker'da bunu LLM dinamik olarak yapar.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 1)"
+  },
+  {
+   "id": "alistirma-03",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "tool-calling-agent-loop"
+   ],
+   "exam": "practice",
+   "number": "3",
+   "lang": "tr",
+   "stem": "Bir tool call cevabındaki function.arguments alanı kod tarafından nasıl ele alınmalıdır?",
+   "options": [
+    "Doğrudan Python dict'i olarak kullanılmalı",
+    "Kullanıcıya son cevap olarak gösterilmeli",
+    "Yok sayılmalı, yalnızca isim yeterlidir",
+    "JSON string'i olarak ayrıştırılıp doğrulanmalı"
+   ],
+   "answer": 3,
+   "why": "arguments, modelin ürettiği bir JSON string'idir; json.loads ile ayrıştırılır ve fonksiyona verilmeden önce doğrulanır.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 1)"
+  },
+  {
+   "id": "alistirma-04",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "tool-calling-agent-loop"
+   ],
+   "exam": "practice",
+   "number": "4",
+   "lang": "tr",
+   "stem": "Aracın sonucu geçmişe eklendikten sonra agent loop'ta sıradaki adım nedir?",
+   "options": [
+    "Güncel geçmişle modeli yeniden çağırmak",
+    "Döngüyü hemen bitirmek",
+    "Aynı aracı bir kez daha çalıştırmak",
+    "Geçmişi temizlemek"
+   ],
+   "answer": 0,
+   "why": "Model durumsuzdur; sonucu yorumlayabilmesi için güncel mesaj geçmişiyle yeniden çağrılması gerekir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 1)"
+  },
+  {
+   "id": "alistirma-05",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "evaluator-human-in-the-loop"
+   ],
+   "exam": "practice",
+   "number": "5",
+   "lang": "tr",
+   "stem": "Homework 1'e göre evaluator puanı eşiğin altında kalırsa ne olmalıdır?",
+   "options": [
+    "Cevap yine de gönderilmeli",
+    "Agent cevabı otomatik olarak düzeltmeli, puan ve geri bildirim kaydedilmeli",
+    "İşveren engellenmeli",
+    "Yalnızca model değiştirilmeli"
+   ],
+   "answer": 1,
+   "why": "Ödev metni: “The agent must revise the response automatically” ve “Log the evaluation score and feedback”.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 1)"
+  },
+  {
+   "id": "alistirma-06",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "openai-agents-sdk"
+   ],
+   "exam": "practice",
+   "number": "6",
+   "lang": "tr",
+   "stem": "Süreleri 3, 5 ve 4 saniye olan üç bağımsız LLM çağrısı asyncio.gather ile çalıştırılırsa toplam bekleme yaklaşık kaç saniyedir?",
+   "options": [
+    "12",
+    "4",
+    "5",
+    "3"
+   ],
+   "answer": 2,
+   "why": "I/O beklemeleri örtüşür; toplam süre yaklaşık en uzun çağrı kadardır: max(3, 5, 4) = 5.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 2)"
+  },
+  {
+   "id": "alistirma-07",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "openai-agents-sdk"
+   ],
+   "exam": "practice",
+   "number": "7",
+   "lang": "tr",
+   "stem": "Handoff ile agent-as-tool arasındaki kontrol akışı farkı nedir?",
+   "options": [
+    "Handoff'ta kontrol yeni agent'a geçer, tool'da çağırana döner",
+    "Tool'da kontrol yeni agent'a geçer, handoff'ta çağırana döner",
+    "İkisinde de kontrol çağırana döner",
+    "Handoff yalnızca aynı modelde çalışır"
+   ],
+   "answer": 0,
+   "why": "Tool bir istek–cevap döngüsüdür; handoff ise kalan işin sahipliğini devreder.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 2)"
+  },
+  {
+   "id": "alistirma-08",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "guardrails-deep-research"
+   ],
+   "exam": "practice",
+   "number": "8",
+   "lang": "tr",
+   "stem": "Planner şemasında reason alanının query alanından önce gelmesinin amacı nedir?",
+   "options": [
+    "JSON'un geçerli olması",
+    "Token sayısını azaltmak",
+    "Aramaların paralel çalışması",
+    "Sorgunun, önce üretilen gerekçeye dayanması"
+   ],
+   "answer": 3,
+   "why": "Model token'ları sırayla üretir; önce yazılan gerekçe sonraki sorguyu koşullandırır.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 2)"
+  },
+  {
+   "id": "alistirma-09",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "guardrails-deep-research"
+   ],
+   "exam": "practice",
+   "number": "9",
+   "lang": "tr",
+   "stem": "Üç agent'lık bir handoff zincirinde (A → B → C) input guardrail hangi agent'ta çalışır?",
+   "options": [
+    "Yalnızca B'de",
+    "A'da, yani zincirin ilk agent'ında",
+    "Yalnızca C'de",
+    "Her üçünde de"
+   ],
+   "answer": 1,
+   "why": "Input guardrail kullanıcının ilk girdisini denetler, bu yüzden zincirin başındaki agent'ta çalışır.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 2)"
+  },
+  {
+   "id": "alistirma-10",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "crewai-crews"
+   ],
+   "exam": "practice",
+   "number": "10",
+   "lang": "tr",
+   "stem": "CrewAI'de hierarchical process kullanmak için ek olarak ne tanımlanmalıdır?",
+   "options": [
+    "Bir SQLite veritabanı",
+    "Her agent için ayrı YAML dosyası",
+    "manager_llm veya manager_agent",
+    "En az üç tool"
+   ],
+   "answer": 2,
+   "why": "Görev dağıtımını yapacak yönetici, manager_llm ya da manager_agent ile verilir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 3)"
+  },
+  {
+   "id": "alistirma-11",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "crewai-crews"
+   ],
+   "exam": "practice",
+   "number": "11",
+   "lang": "tr",
+   "stem": "Task tanımındaki context=[analyze] ne sağlar?",
+   "options": [
+    "analyze çıktısının bu task'ın bağlamına eklenmesini",
+    "analyze task'ının atlanmasını",
+    "İki task'ın aynı agent'a atanmasını",
+    "Belleğin silinmesini"
+   ],
+   "answer": 0,
+   "why": "context, önceki task'ların çıktısını yeni task'ın girdisine taşır. HW3 raporundaki özet crew'u bunu kullanır.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 3)"
+  },
+  {
+   "id": "alistirma-12",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "langgraph-state-machines"
+   ],
+   "exam": "practice",
+   "number": "12",
+   "lang": "tr",
+   "stem": "LangGraph'ta reducer tanımlanmamış bir state alanına node yeni değer döndürürse ne olur?",
+   "options": [
+    "Yeni değer listeye eklenir",
+    "Graf derlenmez",
+    "Yeni değer eskisinin üzerine yazılır",
+    "Değer yok sayılır"
+   ],
+   "answer": 2,
+   "why": "Varsayılan davranış üzerine yazmaktır; eklemek için add_messages gibi bir reducer gerekir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 4)"
+  },
+  {
+   "id": "alistirma-13",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "langgraph-state-machines"
+   ],
+   "exam": "practice",
+   "number": "13",
+   "lang": "tr",
+   "stem": "Ayrı invoke() çağrıları arasında konuşmanın hatırlanması için hangi ikili gerekir?",
+   "options": [
+    "recursion_limit ve END",
+    "Checkpointer ve aynı thread_id",
+    "ToolNode ve tools_condition",
+    "bind_tools ve START"
+   ],
+   "answer": 1,
+   "why": "Checkpointer state'i kaydeder; thread_id hangi konuşmanın yükleneceğini belirler.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 4)"
+  },
+  {
+   "id": "alistirma-14",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "autogen-agents-runtime"
+   ],
+   "exam": "practice",
+   "number": "14",
+   "lang": "tr",
+   "stem": "AutoGen Core'da register çağrısı runtime'a ne verir?",
+   "options": [
+    "Çalışan bir LLM oturumu",
+    "Hazır bir agent nesnesi",
+    "Bir sonlandırma koşulu",
+    "Bir agent türü adı ve onu üretecek factory"
+   ],
+   "answer": 3,
+   "why": "Runtime türü ve factory'yi bilir; ilgili AgentId'ye ilk mesaj geldiğinde agent'ı üretir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 5)"
+  },
+  {
+   "id": "alistirma-15",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "model-context-protocol"
+   ],
+   "exam": "practice",
+   "number": "15",
+   "lang": "tr",
+   "stem": "MCP için aşağıdakilerden hangisi doğrudur?",
+   "options": [
+    "Agent'ları araç, kaynak ve prompt'lara bağlayan bir protokoldür",
+    "LangGraph'ın yerini alan bir agent framework'üdür",
+    "Yalnızca buluttaki sunucularla çalışır",
+    "Bir client birden çok server'a aynı anda bağlanır"
+   ],
+   "answer": 0,
+   "why": "MCP bir standarttır. Sunucular çoğunlukla yereldir ve client–server ilişkisi bire birdir.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 6)"
+  },
+  {
+   "id": "alistirma-16",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": [
+    "agent-engineering-practice"
+   ],
+   "exam": "practice",
+   "number": "16",
+   "lang": "tr",
+   "stem": "Dersin 10 kuralına göre yeni bir agent projesi nasıl başlamalıdır?",
+   "options": [
+    "Bütün agent'ların tam mimarisini çizerek",
+    "En ucuz modeli seçip prompt'u sonra düşünerek",
+    "Problemi ve başarı ölçütünü tanımlayıp basit bir workflow ile",
+    "Olabildiğince çok MCP sunucusu bağlayarak"
+   ],
+   "answer": 2,
+   "why": "Kural 1–5: problem, ölçüt, önce workflow, aşağıdan yukarı ve basit başlangıç.",
+   "ref": "Alıştırma · CSE 336 ders notları (Hafta 6)"
+  }
+ ]
+}
